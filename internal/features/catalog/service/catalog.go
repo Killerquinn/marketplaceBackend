@@ -1,4 +1,4 @@
-// Package service holds the catalog use cases: product list and filter options.
+// Package service holds the catalog use cases: product list, filter options and product page.
 package service
 
 import (
@@ -28,6 +28,8 @@ type CatalogRepo interface {
 	PriceRange(ctx context.Context) (minCents, maxCents int, err error)
 	ListPlatforms(ctx context.Context) ([]dto.Option, error)
 	ListRegions(ctx context.Context) ([]dto.Option, error)
+	FindProduct(ctx context.Context, slug string) (dto.ProductPage, error)
+	ListOffers(ctx context.Context, productID string) ([]dto.Offer, error)
 }
 
 type Catalog struct {

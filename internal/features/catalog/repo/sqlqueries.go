@@ -1,5 +1,8 @@
 package repo
 
+// availableKey is the only definition of a key that can be bought now. It needs digital_keys as k.
+const availableKey = `(k.status = 'available' OR (k.status = 'reserved' AND k.reserved_until < now()))`
+
 // catalogQuery finds every matching product with its cheapest available offer.
 // It uses $1-$6 and is the base of the page and count queries.
 const catalogQuery = `
@@ -20,7 +23,7 @@ WITH catalog AS (
               SELECT 1
               FROM digital_keys k
               WHERE k.offer_id = o.id
-                AND (k.status = 'available' OR (k.status = 'reserved' AND k.reserved_until < now()))
+                AND ` + availableKey + `
           )
         ORDER BY o.price_cents, o.id
         LIMIT 1
@@ -82,3 +85,27 @@ const listRegionsQuery = `
 SELECT code, name
 FROM regions
 ORDER BY name`
+
+const findProductQuery = `
+SELECT p.id, p.slug, p.title, p.description, p.product_type, p.cover_url,
+       pl.name, r.code, r.name
+FROM products p
+JOIN platforms pl ON pl.id = p.platform_id
+JOIN regions r ON r.id = p.region_id
+WHERE p.slug = $1`
+
+// Joining only available keys drops the offers that have none.
+const listOffersQuery = `
+SELECT o.id, s.id, s.name, s.rating::float8, s.avatar,
+       o.price_cents,
+       NULLIF(o.list_price_cents, o.price_cents),
+       round(100 - o.price_cents * 100.0 / NULLIF(o.list_price_cents, o.price_cents))::int,
+       o.currency,
+       count(*) AS available_count
+FROM offers o
+JOIN sellers s ON s.id = o.seller_id
+JOIN digital_keys k ON k.offer_id = o.id AND ` + availableKey + `
+WHERE o.product_id = $1
+  AND o.is_active
+GROUP BY o.id, s.id
+ORDER BY o.price_cents, s.rating DESC NULLS LAST, o.id`

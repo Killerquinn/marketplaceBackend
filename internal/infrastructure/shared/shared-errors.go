@@ -22,6 +22,7 @@ var (
 	ErrInvalidCursor        = errors.New("cursor is invalid or belongs to another sort")
 	ErrSearchTooLong        = errors.New("q can't be longer than 100 characters")
 	ErrRelevanceNeedsSearch = errors.New("sort=relevance needs q")
+	ErrProductNotFound      = errors.New("product not found")
 
 	ErrNoMailer = errors.New("no real mailer yet, and the log mailer would write login links to production logs")
 )

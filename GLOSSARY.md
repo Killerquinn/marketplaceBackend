@@ -16,8 +16,12 @@ _Avoid_: Buyer, client
 Something sold in the marketplace for one platform and one region, such as a game or a gift card. The same game for Steam and for Xbox is two Products.
 _Avoid_: Item, listing
 
+**Seller**:
+A shop that sells **Keys** through its **Offers**, with a rating buyers can compare.
+_Avoid_: Vendor, merchant
+
 **Offer**:
-One Seller's price for a **Product**. A Seller has at most one Offer per Product.
+One **Seller**'s price for a **Product**. A Seller has at most one Offer per Product.
 _Avoid_: Listing, deal
 
 **Catalog**:

@@ -96,3 +96,40 @@ var ProductTypes = []Option{
 	{Value: "in_game_currency", Name: "In-game currency"},
 	{Value: "subscription", Name: "Subscriptions"},
 }
+
+// ProductPage is a single product with every offer that can be bought now.
+type ProductPage struct {
+	ID            string  `json:"id"`
+	Slug          string  `json:"slug"`
+	Title         string  `json:"title"`
+	Description   string  `json:"description"`
+	Type          string  `json:"type"`
+	CoverURL      *string `json:"cover_url"`
+	Platform      string  `json:"platform"`
+	Region        Region  `json:"region"`
+	MinPriceCents *int    `json:"min_price_cents"`
+	Currency      *string `json:"currency"`
+	Offers        []Offer `json:"offers"`
+}
+
+type Region struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type Offer struct {
+	ID              string `json:"offer_id"`
+	Seller          Seller `json:"seller"`
+	PriceCents      int    `json:"price_cents"`
+	ListPriceCents  *int   `json:"list_price_cents"`
+	DiscountPercent *int   `json:"discount_percent"`
+	Currency        string `json:"currency"`
+	AvailableCount  int    `json:"available_count"`
+}
+
+type Seller struct {
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	Rating *float64 `json:"rating"`
+	Avatar *string  `json:"avatar"`
+}

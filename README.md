@@ -35,10 +35,14 @@ The price on a card is the cheapest such offer.
 
 `GET /api/catalog/filters` returns the options for these filters.
 
+`GET /api/products/{slug}` returns one product with every offer that can be bought now, cheapest first and then by seller rating.
+An unknown slug gives 404. A product that is out of stock gives 200 with `offers: []` and `null` for `min_price_cents` and `currency`.
+
 ### Decisions
 
 - **Cursor pagination.** `total` is counted only on the first page. The cursor belongs to one sort and period; start without it when a filter changes. If a price or sales count changes while someone is browsing, a product can be skipped or repeated.
 - **Global region.** Global keys work everywhere, so filtering by any region also shows them.
 - **Expired reservations.** A key whose `reserved_until` has passed is available again, without a cleanup job.
+- **One stock rule.** The catalog and the product page share one SQL condition for an available key, so they can't disagree.
 - **Search.** It uses `word_similarity > 0.4` from `pg_trgm`. Plain `similarity` compares the query with the whole title, so "witcher" missed the long "Game of the Year Edition" title.
 - **Relevance.** It is the default sort when `q` is set, and equal matches go by sales. `sort=relevance` without `q` returns 400 instead of silently using another sort. Any other chosen sort is kept.

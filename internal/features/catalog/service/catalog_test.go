@@ -16,6 +16,10 @@ type fakeRepo struct {
 	query    dto.PageQuery
 	counted  bool
 	err      error
+
+	offers    []dto.Offer
+	offersOf  string
+	offersErr error
 }
 
 func (f *fakeRepo) ListProducts(_ context.Context, q dto.PageQuery) ([]dto.Product, error) {

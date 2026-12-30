@@ -15,6 +15,7 @@ import (
 
 type fakeService struct {
 	req    dto.ListRequest
+	slug   string
 	called bool
 	page   dto.Page
 	err    error

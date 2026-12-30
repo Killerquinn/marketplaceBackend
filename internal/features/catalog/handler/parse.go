@@ -11,10 +11,9 @@ import (
 )
 
 func parseListRequest(query url.Values) (dto.ListRequest, error) {
-	// Postgres rejects text with these, which would end up as a 500.
 	for _, values := range query {
 		for _, value := range values {
-			if !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
+			if !isValidText(value) {
 				return dto.ListRequest{}, shared.ErrInvalidText
 			}
 		}
@@ -45,6 +44,11 @@ func parseListRequest(query url.Values) (dto.ListRequest, error) {
 		}
 	}
 	return req, nil
+}
+
+// isValidText reports whether Postgres accepts the text. Without this check the query fails with a 500.
+func isValidText(text string) bool {
+	return utf8.ValidString(text) && !strings.ContainsRune(text, 0)
 }
 
 // parseList splits "steam,xbox". It returns nil for an empty filter.

@@ -30,6 +30,7 @@ var badRequestErrors = []error{
 type Service interface {
 	List(ctx context.Context, req dto.ListRequest) (dto.Page, error)
 	Filters(ctx context.Context) (dto.Filters, error)
+	Product(ctx context.Context, slug string) (dto.ProductPage, error)
 }
 
 type Handler struct {
@@ -41,6 +42,7 @@ func Register(r chi.Router, service Service) *Handler {
 
 	r.Get("/catalog", h.list)
 	r.Get("/catalog/filters", h.filters)
+	r.Get("/products/{slug}", h.product)
 
 	return h
 }
