@@ -23,6 +23,7 @@ func main() {
 
 	logger := setupLogger(cfg.Server.Env)
 	defer func() { _ = logger.Sync() }()
+	zap.ReplaceGlobals(logger)
 
 	logger.Info("starting application",
 		zap.String("name", cfg.Server.Name),

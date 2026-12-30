@@ -22,8 +22,7 @@ const (
 type Config struct {
 	Server   ServerConfig   `envPrefix:"SERVER_"`
 	Postgres PostgresConfig `envPrefix:"POSTGRES_"`
-	JWT      JWTokenConfig  `envPrefix:"JWT_"`
-	Refresh  RefreshConfig  `envPrefix:"REFRESH_"`
+	Auth     AuthConfig     `envPrefix:"AUTH_"`
 	Mailer   MailerConfig   `envPrefix:"MAILER_"`
 	Options  Options        `envPrefix:"OPTIONS_"`
 }
@@ -49,14 +48,9 @@ type PostgresConfig struct {
 	HealthCheckPeriod     time.Duration `env:"HEALTH_CHECK_PERIOD" envDefault:"1m"`
 }
 
-type JWTokenConfig struct {
-	Secret string        `env:"SECRET"`
-	TTL    time.Duration `env:"TTL" envDefault:"15m"`
-}
-
-type RefreshConfig struct {
-	Secret string        `env:"SECRET"`
-	TTL    time.Duration `env:"TTL" envDefault:"720h"`
+type AuthConfig struct {
+	OTPSecret  string        `env:"OTP_SECRET"`
+	SessionTTL time.Duration `env:"SESSION_TTL" envDefault:"720h"`
 }
 
 type MailerConfig struct {
@@ -112,9 +106,8 @@ func validate(cfg *Config) error {
 	}
 
 	secrets := map[string]string{
-		"APP_JWT_SECRET":     cfg.JWT.Secret,
-		"APP_REFRESH_SECRET": cfg.Refresh.Secret,
-		"APP_MAILER_SECRET":  cfg.Mailer.Secret,
+		"APP_AUTH_OTP_SECRET": cfg.Auth.OTPSecret,
+		"APP_MAILER_SECRET":   cfg.Mailer.Secret,
 	}
 	for name, value := range secrets {
 		if len(value) < 32 {

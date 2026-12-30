@@ -4,9 +4,13 @@ A marketplace where Customers buy digital game Keys from Sellers' Offers.
 
 ## Language
 
+**User**:
+A person who has registered with a verified email.
+_Avoid_: Account, member
+
 **Customer**:
-A signed-in person who places an **Order**.
-_Avoid_: User, buyer, account
+A **User** who has placed at least one **Order**.
+_Avoid_: Buyer, client
 
 **Order**:
 A **Customer**'s purchase of one or more **Keys**, which is either pending or paid.

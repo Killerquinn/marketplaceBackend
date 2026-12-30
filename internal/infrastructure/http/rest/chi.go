@@ -6,14 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/netip"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/killerquinn/marketplaceBackend/internal/config"
+	authhandler "github.com/killerquinn/marketplaceBackend/internal/features/auth/handler"
+	authservice "github.com/killerquinn/marketplaceBackend/internal/features/auth/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
 	"go.uber.org/zap"
+	"golang.org/x/time/rate"
 )
 
 type App struct {
@@ -23,16 +26,11 @@ type App struct {
 	port   string
 }
 
-func NewApp(log *zap.Logger, cfg *config.Config) *App {
-	trusted := make([]netip.Prefix, 0, len(cfg.Server.TrustedProxies))
-	for _, cidr := range cfg.Server.TrustedProxies {
-		trusted = append(trusted, netip.MustParsePrefix(cidr))
-	}
-
+func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth) *App {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
-	router.Use(middlewares.RealIP(trusted))
+	router.Use(middlewares.ClientIPResolver(cfg.Server.TrustedProxies))
 	router.Use(middlewares.RequestLogger(log))
 	router.Use(middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
@@ -47,6 +45,19 @@ func NewApp(log *zap.Logger, cfg *config.Config) *App {
 	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
+	})
+
+	ipLimiter := middlewares.NewRateLimiter(rate.Every(12*time.Second), 5, 10*time.Minute)
+	emailLimiter := middlewares.NewRateLimiter(rate.Every(5*time.Minute), 3, 30*time.Minute)
+
+	router.Route("/api", func(r chi.Router) {
+		auth := authhandler.Register(r, authService, ipLimiter, emailLimiter)
+
+		r.Group(func(r chi.Router) {
+			r.Use(middlewares.RequireSession(authService))
+			r.Post("/auth/logout", auth.Logout)
+			r.Post("/auth/logout-all", auth.LogoutAll)
+		})
 	})
 
 	port := fmt.Sprintf(":%d", cfg.Server.Port)

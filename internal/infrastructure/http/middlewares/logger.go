@@ -23,7 +23,7 @@ func RequestLogger(log *zap.Logger) func(http.Handler) http.Handler {
 				zap.Int("status", ww.Status()),
 				zap.Int("bytes", ww.BytesWritten()),
 				zap.Duration("duration", time.Since(start)),
-				zap.String("ip", r.RemoteAddr),
+				zap.String("ip", ClientIP(r)),
 				zap.String("request_id", middleware.GetReqID(r.Context())),
 			)
 		})
