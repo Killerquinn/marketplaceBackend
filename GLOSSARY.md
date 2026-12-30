@@ -12,13 +12,29 @@ _Avoid_: Account, member
 A **User** who has placed at least one **Order**.
 _Avoid_: Buyer, client
 
+**Product**:
+Something sold in the marketplace for one platform and one region, such as a game or a gift card. The same game for Steam and for Xbox is two Products.
+_Avoid_: Item, listing
+
+**Offer**:
+One Seller's price for a **Product**. A Seller has at most one Offer per Product.
+_Avoid_: Listing, deal
+
+**Catalog**:
+All **Products** a visitor can buy right now, meaning those with at least one active **Offer** that has an **Available key**.
+_Avoid_: Store, inventory
+
 **Order**:
 A **Customer**'s purchase of one or more **Keys**, which is either pending or paid.
 _Avoid_: Purchase, transaction
 
 **Key**:
-A single activation code for a game, reserved for an **Order** when it's created and revealed to the **Customer** once the **Order** is paid.
+A single activation code for a **Product**, reserved for an **Order** when it's created and revealed to the **Customer** once the **Order** is paid.
 _Avoid_: Code, license
+
+**Available key**:
+A **Key** that can be bought now: it's neither sold nor held by a reservation that is still running.
+_Avoid_: Stock, free key
 
 **Invoice**:
 The receipt, including the revealed **Keys**, that's emailed to the **Customer** when their **Order** is paid. It's derived from the **Order**, not stored separately, and never edited.

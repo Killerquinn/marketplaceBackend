@@ -4,83 +4,29 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/killerquinn/marketplaceBackend/internal/features/auth/dto"
+	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/database/dbtest"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared"
 )
-
-const migration = "../../../../migrations/000001_create_first_schema.up.sql"
 
 var (
 	testPool *pgxpool.Pool
 	client   = dto.ClientInfo{IP: "1.2.3.4", UserAgent: "test"}
 )
 
-// Runs only with APP_TEST_POSTGRES_DSN set. Everything happens in a temporary schema that is dropped at the end.
 func TestMain(m *testing.M) {
-	os.Exit(run(m))
-}
-
-func run(m *testing.M) int {
-	dsn := os.Getenv("APP_TEST_POSTGRES_DSN")
-	if dsn == "" {
-		return m.Run()
-	}
-	ctx := context.Background()
-
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		log.Print(err)
-		return 1
-	}
-	schema := fmt.Sprintf("auth_test_%d", time.Now().UnixNano())
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema + ",public"
-
-	testPool, err = pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		log.Print(err)
-		return 1
-	}
-	defer testPool.Close()
-
-	if _, err := testPool.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public"); err != nil {
-		log.Print(err)
-		return 1
-	}
-	if _, err := testPool.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		log.Print(err)
-		return 1
-	}
-	defer func() {
-		if _, err := testPool.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); err != nil {
-			log.Print(err)
-		}
-	}()
-
-	sql, err := os.ReadFile(migration)
-	if err != nil {
-		log.Print(err)
-		return 1
-	}
-	if _, err := testPool.Exec(ctx, string(sql), pgx.QueryExecModeSimpleProtocol); err != nil {
-		log.Print(err)
-		return 1
-	}
-	return m.Run()
+	os.Exit(dbtest.Main(m))
 }
 
 func needDB(t *testing.T) context.Context {
 	t.Helper()
-	if testPool == nil {
-		t.Skip("APP_TEST_POSTGRES_DSN is not set")
-	}
+	testPool = dbtest.Pool(t)
 	exec(t, `TRUNCATE users, sessions, auth_tokens CASCADE`)
 	return context.Background()
 }

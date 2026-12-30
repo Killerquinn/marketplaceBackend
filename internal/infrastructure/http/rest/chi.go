@@ -14,6 +14,8 @@ import (
 	"github.com/killerquinn/marketplaceBackend/internal/config"
 	authhandler "github.com/killerquinn/marketplaceBackend/internal/features/auth/handler"
 	authservice "github.com/killerquinn/marketplaceBackend/internal/features/auth/service"
+	cataloghandler "github.com/killerquinn/marketplaceBackend/internal/features/catalog/handler"
+	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
 	"go.uber.org/zap"
 	"golang.org/x/time/rate"
@@ -26,7 +28,7 @@ type App struct {
 	port   string
 }
 
-func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth) *App {
+func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth, catalogService *catalogservice.Catalog) *App {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
@@ -52,6 +54,7 @@ func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth) 
 
 	router.Route("/api", func(r chi.Router) {
 		auth := authhandler.Register(r, authService, ipLimiter, emailLimiter)
+		cataloghandler.Register(r, catalogService)
 
 		r.Group(func(r chi.Router) {
 			r.Use(middlewares.RequireSession(authService))

@@ -8,6 +8,8 @@ import (
 	"github.com/killerquinn/marketplaceBackend/internal/config"
 	authrepo "github.com/killerquinn/marketplaceBackend/internal/features/auth/repo"
 	authservice "github.com/killerquinn/marketplaceBackend/internal/features/auth/service"
+	catalogrepo "github.com/killerquinn/marketplaceBackend/internal/features/catalog/repo"
+	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/rest"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/mailer"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared"
@@ -36,7 +38,9 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 		},
 	)
 
-	restServer := rest.NewApp(log, cfg, authService)
+	catalogService := catalogservice.New(catalogrepo.NewCatalog(pool))
+
+	restServer := rest.NewApp(log, cfg, authService, catalogService)
 
 	return &App{
 		RestServer: restServer,

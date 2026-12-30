@@ -9,12 +9,13 @@ import (
 	"github.com/killerquinn/marketplaceBackend/internal/config"
 	"github.com/killerquinn/marketplaceBackend/internal/features/auth/dto"
 	authservice "github.com/killerquinn/marketplaceBackend/internal/features/auth/service"
+	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
 	"go.uber.org/zap"
 )
 
 func TestRoutes(t *testing.T) {
-	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{})
+	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{}, &catalogservice.Catalog{})
 
 	tests := []struct {
 		method, path string
@@ -26,6 +27,7 @@ func TestRoutes(t *testing.T) {
 		{http.MethodPost, "/api/auth/login", 400},
 		{http.MethodPost, "/api/auth/magic", 400},
 		{http.MethodPost, "/api/auth/logout", 401},
+		{http.MethodGet, "/api/catalog?limit=0", 400},
 		{http.MethodPost, "/api/auth/logout-all", 401},
 	}
 	for _, tt := range tests {
@@ -53,7 +55,7 @@ func (fakeSessions) DeleteAll(context.Context, string) error { return nil }
 
 func TestLogoutWithSession(t *testing.T) {
 	auth := authservice.New(zap.NewNop(), nil, nil, fakeSessions{}, nil, authservice.Config{})
-	app := NewApp(zap.NewNop(), &config.Config{}, auth)
+	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{})
 
 	for _, path := range []string{"/api/auth/logout", "/api/auth/logout-all"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
