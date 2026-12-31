@@ -5,7 +5,9 @@ import (
 	"crypto/hmac"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/killerquinn/marketplaceBackend/internal/features/auth/dto"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared"
 	genfuncs "github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared/gen-funcs"
 	hashfuncs "github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared/hash-funcs"
@@ -40,32 +42,37 @@ func (a *Auth) Register(ctx context.Context, email string) error {
 	return nil
 }
 
-func (a *Auth) VerifyRegistration(ctx context.Context, email, code string) error {
+// VerifyRegistration creates the account and logs the new user in.
+func (a *Auth) VerifyRegistration(ctx context.Context, email, code string, client dto.ClientInfo) (dto.NewSession, error) {
 	const op = "auth.VerifyRegistration"
 
 	codeID, codeHash, err := a.tokens.UseCodeAttempt(ctx, email, maxCodeAttempts)
 	if errors.Is(err, shared.ErrNotFound) {
-		return shared.ErrInvalidCode
+		return dto.NewSession{}, shared.ErrInvalidCode
 	}
 	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return dto.NewSession{}, fmt.Errorf("%s: %w", op, err)
 	}
 
 	if !hmac.Equal([]byte(codeHash), []byte(hashfuncs.HashCode(a.cfg.OTPSecret, email, code))) {
-		return shared.ErrInvalidCode
+		return dto.NewSession{}, shared.ErrInvalidCode
 	}
 
+	session := dto.NewSession{
+		Token:     genfuncs.GenerateToken(),
+		ExpiresAt: time.Now().Add(a.cfg.SessionTTL),
+	}
 	for range maxUsernameTries {
-		err = a.users.CreateFromCode(ctx, codeID, email, genfuncs.GenerateUsername())
+		err = a.users.CreateFromCode(ctx, codeID, email, genfuncs.GenerateUsername(), hashfuncs.HashToken(session.Token), client, session.ExpiresAt)
 		if !errors.Is(err, shared.ErrUsernameTaken) {
 			break
 		}
 	}
 	if errors.Is(err, shared.ErrNotFound) || errors.Is(err, shared.ErrEmailTaken) {
-		return shared.ErrInvalidCode
+		return dto.NewSession{}, shared.ErrInvalidCode
 	}
 	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return dto.NewSession{}, fmt.Errorf("%s: %w", op, err)
 	}
-	return nil
+	return session, nil
 }

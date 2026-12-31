@@ -146,15 +146,22 @@ func TestCreateFromCode(t *testing.T) {
 	wantErr(t, err, nil)
 
 	// Both failures roll back, so the code must still be usable afterwards.
-	wantErr(t, users.CreateFromCode(ctx, codeID, email, "taken"), shared.ErrUsernameTaken)
-	wantErr(t, users.CreateFromCode(ctx, codeID, "taken@test.com", "free"), shared.ErrEmailTaken)
+	wantErr(t, users.CreateFromCode(ctx, codeID, email, "taken", "signup-taken", client, time.Now().Add(time.Hour)), shared.ErrUsernameTaken)
+	wantErr(t, users.CreateFromCode(ctx, codeID, "taken@test.com", "free", "signup-free", client, time.Now().Add(time.Hour)), shared.ErrEmailTaken)
 
-	wantErr(t, users.CreateFromCode(ctx, codeID, email, "create"), nil)
+	wantErr(t, users.CreateFromCode(ctx, codeID, email, "create", "signup-create", client, time.Now().Add(time.Hour)), nil)
 	if count(t, `SELECT count(*) FROM users WHERE email = $1 AND email_verified_at IS NOT NULL`, email) != 1 {
 		t.Error("user was not created as verified")
 	}
+	user, err := NewSessions(testPool).FindUser(ctx, "signup-create")
+	wantErr(t, err, nil)
+	if user.Email != email {
+		t.Errorf("the new session belongs to %q", user.Email)
+	}
+	_, err = NewSessions(testPool).FindUser(ctx, "signup-again")
+	wantErr(t, err, shared.ErrNotFound)
 
-	wantErr(t, users.CreateFromCode(ctx, codeID, "again@test.com", "again"), shared.ErrNotFound)
+	wantErr(t, users.CreateFromCode(ctx, codeID, "again@test.com", "again", "signup-again", client, time.Now().Add(time.Hour)), shared.ErrNotFound)
 	_, _, err = tokens.UseCodeAttempt(ctx, email, 5)
 	wantErr(t, err, shared.ErrNotFound)
 }

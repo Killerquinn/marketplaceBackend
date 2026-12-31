@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -42,8 +43,8 @@ func (r *Users) FindByEmail(ctx context.Context, email string) (dto.User, error)
 	return user, nil
 }
 
-// CreateFromCode spends the signup code and creates the user in one transaction.
-func (r *Users) CreateFromCode(ctx context.Context, codeID, email, username string) error {
+// CreateFromCode spends the signup code and creates the user with a session in one transaction.
+func (r *Users) CreateFromCode(ctx context.Context, codeID, email, username, sessionHash string, client dto.ClientInfo, expiresAt time.Time) error {
 	return pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, spendSignupCodeQuery, codeID)
 		if err != nil {
@@ -66,6 +67,15 @@ func (r *Users) CreateFromCode(ctx context.Context, codeID, email, username stri
 		}
 		if err != nil {
 			return fmt.Errorf("users.CreateFromCode: insert user: %w", err)
+		}
+
+		var userID string
+		if err := tx.QueryRow(ctx, updateLastLoginQuery, email).Scan(&userID); err != nil {
+			return fmt.Errorf("users.CreateFromCode: find user: %w", err)
+		}
+		_, err = tx.Exec(ctx, createSessionQuery, userID, sessionHash, client.IP, client.UserAgent, expiresAt)
+		if err != nil {
+			return fmt.Errorf("users.CreateFromCode: insert session: %w", err)
 		}
 		return nil
 	})

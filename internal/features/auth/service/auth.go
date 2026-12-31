@@ -18,7 +18,7 @@ const (
 type UserRepo interface {
 	EmailExists(ctx context.Context, email string) (bool, error)
 	FindByEmail(ctx context.Context, email string) (dto.User, error)
-	CreateFromCode(ctx context.Context, codeID, email, username string) error
+	CreateFromCode(ctx context.Context, codeID, email, username, sessionHash string, client dto.ClientInfo, expiresAt time.Time) error
 }
 
 type TokenRepo interface {

@@ -48,6 +48,20 @@ An unknown slug gives 404. A product that is out of stock gives 200 with `offers
 - **Search.** It uses `word_similarity > 0.4` from `pg_trgm`. Plain `similarity` compares the query with the whole title, so "witcher" missed the long "Game of the Year Edition" title.
 - **Relevance.** It is the default sort when `q` is set, and equal matches go by sales. `sort=relevance` without `q` returns 400 instead of silently using another sort. Any other chosen sort is kept.
 
+## Auth
+
+No passwords. A new user gets a code by email, an existing one gets a login link, and both set the session cookie.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/auth/register` | emails a 6-digit code |
+| `POST /api/auth/register/verify` | checks the code, creates the account and logs the user in, 201 |
+| `POST /api/auth/login` | emails a login link |
+| `POST /api/auth/magic` | uses the token from the link and logs the user in |
+| `POST /api/auth/logout`, `/logout-all` | ends this session, or all of them |
+
+`register` and `login` answer the same whether or not the email has an account.
+
 ## Homepage
 
 `GET /api/homepage` needs no login and returns every block in the order it should be shown:

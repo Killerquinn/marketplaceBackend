@@ -31,9 +31,9 @@ func (f *fakeService) Register(_ context.Context, email string) error {
 	return f.err
 }
 
-func (f *fakeService) VerifyRegistration(_ context.Context, email, code string) error {
-	f.email, f.code = email, code
-	return f.err
+func (f *fakeService) VerifyRegistration(_ context.Context, email, code string, client dto.ClientInfo) (dto.NewSession, error) {
+	f.email, f.code, f.client = email, code, client
+	return dto.NewSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, f.err
 }
 
 func (f *fakeService) Login(_ context.Context, email string) error {
@@ -207,27 +207,40 @@ func TestIPLimiterCoversEverythingButMagic(t *testing.T) {
 	assertStatus(t, f.post("/auth/magic", `{"token":"abc"}`), http.StatusOK)
 }
 
-func TestMagicSetsSessionCookie(t *testing.T) {
-	f := newFixture()
-	rec := f.post("/auth/magic", `{"token":"abc"}`)
-	assertStatus(t, rec, http.StatusOK)
+func TestLoginSetsSessionCookie(t *testing.T) {
+	tests := []struct {
+		path, body string
+		status     int
+	}{
+		{"/auth/magic", `{"token":"abc"}`, http.StatusOK},
+		{"/auth/register/verify", `{"email":"john@test.com","code":"123456"}`, http.StatusCreated},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			f := newFixture()
+			rec := f.post(tt.path, tt.body)
+			assertStatus(t, rec, tt.status)
 
-	cookies := rec.Result().Cookies()
-	if len(cookies) != 1 {
-		t.Fatalf("got %d cookies, want 1", len(cookies))
+			cookies := rec.Result().Cookies()
+			if len(cookies) != 1 {
+				t.Fatalf("got %d cookies, want 1", len(cookies))
+			}
+			c := cookies[0]
+			if c.Name != middlewares.SessionCookie || c.Value != "session-token" || c.Path != "/" {
+				t.Errorf("unexpected cookie %v", c)
+			}
+			if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
+				t.Errorf("cookie is missing security flags: %v", c)
+			}
+			if f.service.client.UserAgent != "test-agent" || f.service.client.IP != "1.2.3.4" {
+				t.Errorf("client = %+v", f.service.client)
+			}
+		})
 	}
-	c := cookies[0]
-	if c.Name != middlewares.SessionCookie || c.Value != "session-token" || c.Path != "/" {
-		t.Errorf("unexpected cookie %v", c)
-	}
-	if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
-		t.Errorf("cookie is missing security flags: %v", c)
-	}
+	f := newFixture()
+	f.post("/auth/magic", `{"token":"abc"}`)
 	if f.service.token != "abc" {
 		t.Errorf("service got token %q", f.service.token)
-	}
-	if f.service.client.IP != "1.2.3.4" || f.service.client.UserAgent != "test-agent" {
-		t.Errorf("client info = %+v", f.service.client)
 	}
 }
 

@@ -24,13 +24,15 @@ type fakeUsers struct {
 	err        error
 	createErrs []error
 	usernames  []string
+	sessions   []string
 }
 
 func (f *fakeUsers) EmailExists(context.Context, string) (bool, error) { return f.exists, f.err }
 
 func (f *fakeUsers) FindByEmail(context.Context, string) (dto.User, error) { return f.user, f.err }
 
-func (f *fakeUsers) CreateFromCode(_ context.Context, _, _, username string) error {
+func (f *fakeUsers) CreateFromCode(_ context.Context, _, _, username, sessionHash string, _ dto.ClientInfo, _ time.Time) error {
+	f.sessions = append(f.sessions, sessionHash)
 	f.usernames = append(f.usernames, username)
 	if len(f.createErrs) == 0 {
 		return nil
@@ -207,9 +209,15 @@ func TestVerifyRegistration(t *testing.T) {
 			f.tokens.codeHash, f.tokens.err = tt.codeHash, tt.tokenErr
 			f.users.createErrs = tt.createErrs
 
-			err := f.auth.VerifyRegistration(context.Background(), testEmail, tt.code)
+			session, err := f.auth.VerifyRegistration(context.Background(), testEmail, tt.code, dto.ClientInfo{})
 			if !errors.Is(err, tt.want) {
 				t.Errorf("err = %v, want %v", err, tt.want)
+			}
+			if err != nil && session.Token != "" {
+				t.Error("a failed registration returned a session")
+			}
+			if err == nil && f.users.sessions[len(f.users.sessions)-1] != hashfuncs.HashToken(session.Token) {
+				t.Error("saved session hash doesn't match the returned token")
 			}
 			if len(f.users.usernames) != tt.wantTries {
 				t.Errorf("create tries = %d, want %d", len(f.users.usernames), tt.wantTries)

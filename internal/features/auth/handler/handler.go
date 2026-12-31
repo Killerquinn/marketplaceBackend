@@ -24,7 +24,7 @@ const (
 
 type Service interface {
 	Register(ctx context.Context, email string) error
-	VerifyRegistration(ctx context.Context, email, code string) error
+	VerifyRegistration(ctx context.Context, email, code string, client dto.ClientInfo) (dto.NewSession, error)
 	Login(ctx context.Context, email string) error
 	VerifyLogin(ctx context.Context, token string, client dto.ClientInfo) (dto.NewSession, error)
 	Logout(ctx context.Context, sessionID string) error
@@ -101,7 +101,7 @@ func (h *Handler) verifyRegistration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = h.service.VerifyRegistration(r.Context(), email, strings.TrimSpace(req.Code))
+	session, err := h.service.VerifyRegistration(r.Context(), email, strings.TrimSpace(req.Code), clientInfo(r))
 	if errors.Is(err, shared.ErrInvalidCode) {
 		respond.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -110,7 +110,8 @@ func (h *Handler) verifyRegistration(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	respond.JSON(w, http.StatusCreated, map[string]string{"message": "Account created, you can log in now"})
+	setSessionCookie(w, session)
+	respond.JSON(w, http.StatusCreated, map[string]string{"message": "Account created, you are logged in"})
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -154,15 +155,7 @@ func (h *Handler) verifyLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     middlewares.SessionCookie,
-		Value:    session.Token,
-		Path:     "/",
-		Expires:  session.ExpiresAt,
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteLaxMode,
-	})
+	setSessionCookie(w, session)
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Logged in"})
 }
 
@@ -194,6 +187,18 @@ func (h *Handler) LogoutAll(w http.ResponseWriter, r *http.Request) {
 	}
 	clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func setSessionCookie(w http.ResponseWriter, session dto.NewSession) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     middlewares.SessionCookie,
+		Value:    session.Token,
+		Path:     "/",
+		Expires:  session.ExpiresAt,
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func clearSessionCookie(w http.ResponseWriter) {
