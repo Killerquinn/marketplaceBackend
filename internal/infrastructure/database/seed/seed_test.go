@@ -79,7 +79,7 @@ func TestBanners(t *testing.T) {
 	} {
 		rows, err := pool.Query(ctx, `
 			SELECT title FROM banners
-			WHERE size = 'large'
+			WHERE position = 1
 			  AND (starts_at IS NULL OR starts_at <= $1::text::timestamptz)
 			  AND (ends_at IS NULL OR ends_at > $1::text::timestamptz)`, moment)
 		if err != nil {
@@ -90,7 +90,7 @@ func TestBanners(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(titles) != 1 || titles[0] != want {
-			t.Errorf("large banners at %s = %v, want %s", moment, titles, want)
+			t.Errorf("first banners at %s = %v, want %s", moment, titles, want)
 		}
 	}
 }

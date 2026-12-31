@@ -215,7 +215,7 @@ func TestSeededHomepage(t *testing.T) {
 	if got := types(blocks); !slices.Equal(got, []string{"banners", "best_sellers", "deals", "lowest_prices", "new"}) {
 		t.Fatalf("blocks = %v", got)
 	}
-	assertValues(t, blocks, "banners", "size", "large", "small", "small", "small")
+	assertValues(t, blocks, "banners", "size", "large", "large", "large", "large")
 	for _, b := range blocks[1:] {
 		if len(b.Items) != 8 || b.Title == "" {
 			t.Errorf("%s: %d items, title %q", b.Type, len(b.Items), b.Title)

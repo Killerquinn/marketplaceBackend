@@ -117,9 +117,9 @@ CROSS JOIN LATERAL generate_series(1, s.sales) AS n;
 INSERT INTO banners (id, title, image_url, link_url, size, position, starts_at, ends_at) VALUES
     ('00000000-0000-4000-9000-000000000005', 'New Year discounts', '/banners/new-year.svg', '/store?sort=discount', 'large', 1, NULL, '2027-01-15 00:00+00'),
     ('00000000-0000-4000-9000-000000000001', 'Elden Ring', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg', '/product/elden-ring-steam-global', 'large', 1, '2027-01-15 00:00+00', NULL),
-    ('00000000-0000-4000-9000-000000000004', 'New promocodes!', '/banners/promocodes.svg', 'https://github.com/killerquinn', 'small', 2, NULL, NULL),
-    ('00000000-0000-4000-9000-000000000002', 'Cyberpunk 2077', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg', '/store?q=cyberpunk', 'small', 3, NULL, NULL),
-    ('00000000-0000-4000-9000-000000000003', 'Xbox games', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_hero.jpg', '/store?platform=xbox', 'small', 4, NULL, NULL)
+    ('00000000-0000-4000-9000-000000000004', 'Find me on GitHub', '/banners/github.svg', 'https://github.com/killerquinn', 'large', 2, NULL, NULL),
+    ('00000000-0000-4000-9000-000000000002', 'Cyberpunk 2077', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg', '/store?q=cyberpunk', 'large', 3, NULL, NULL),
+    ('00000000-0000-4000-9000-000000000003', 'Xbox games', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_hero.jpg', '/store?platform=xbox', 'large', 4, NULL, NULL)
 ON CONFLICT (id) DO UPDATE SET
     title = EXCLUDED.title, image_url = EXCLUDED.image_url, link_url = EXCLUDED.link_url, size = EXCLUDED.size,
     position = EXCLUDED.position, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at;
