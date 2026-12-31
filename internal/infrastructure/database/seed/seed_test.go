@@ -56,3 +56,41 @@ func TestRunTwice(t *testing.T) {
 		}
 	}
 }
+
+func TestBanners(t *testing.T) {
+	ctx, pool := context.Background(), dbtest.Pool(t)
+	cipher, err := crypto.New(strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Run(ctx, pool, cipher); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE banners SET title = 'old'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run(ctx, pool, cipher); err != nil {
+		t.Fatal(err)
+	}
+
+	for moment, want := range map[string]string{
+		"2027-01-14 23:59:59+00": "New Year discounts",
+		"2027-01-15 00:00:00+00": "Elden Ring",
+	} {
+		rows, err := pool.Query(ctx, `
+			SELECT title FROM banners
+			WHERE size = 'large'
+			  AND (starts_at IS NULL OR starts_at <= $1::text::timestamptz)
+			  AND (ends_at IS NULL OR ends_at > $1::text::timestamptz)`, moment)
+		if err != nil {
+			t.Fatal(err)
+		}
+		titles, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(titles) != 1 || titles[0] != want {
+			t.Errorf("large banners at %s = %v, want %s", moment, titles, want)
+		}
+	}
+}

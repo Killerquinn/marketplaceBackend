@@ -1,4 +1,4 @@
--- Demo catalog. Safe to run again: existing rows are kept.
+-- Demo catalog. Safe to run again: existing rows are kept, only banners are updated.
 -- Run it with: go run ./eneba/seed. The command adds the keys, because SQL can't encrypt them.
 
 INSERT INTO platforms (slug, name) VALUES
@@ -112,10 +112,14 @@ CROSS JOIN LATERAL (SELECT id FROM offers WHERE product_id = p.id ORDER BY price
 CROSS JOIN LATERAL generate_series(1, s.sales) AS n;
 
 
--- Fixed ids, because banners have no other unique column.
-INSERT INTO banners (id, title, image_url, link_url, size, position) VALUES
-    ('00000000-0000-4000-9000-000000000001', 'Elden Ring', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg', '/product/elden-ring-steam-global', 'large', 1),
-    ('00000000-0000-4000-9000-000000000002', 'Cyberpunk 2077', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg', '/store?q=cyberpunk', 'small', 2),
-    ('00000000-0000-4000-9000-000000000003', 'Xbox games', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_hero.jpg', '/store?platform=xbox', 'small', 3),
-    ('00000000-0000-4000-9000-000000000004', 'Biggest discounts', 'https://cdn.cloudflare.steamstatic.com/steam/apps/271590/library_hero.jpg', '/store?sort=discount', 'small', 4)
-ON CONFLICT DO NOTHING;
+-- Fixed ids, because banners have no other unique column. Unlike the rest, existing banners are updated.
+-- The New Year banner gives its place to Elden Ring on 15 January. Pictures in /banners/ are served by the frontend.
+INSERT INTO banners (id, title, image_url, link_url, size, position, starts_at, ends_at) VALUES
+    ('00000000-0000-4000-9000-000000000005', 'New Year discounts', '/banners/new-year.svg', '/store?sort=discount', 'large', 1, NULL, '2027-01-15 00:00+00'),
+    ('00000000-0000-4000-9000-000000000001', 'Elden Ring', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg', '/product/elden-ring-steam-global', 'large', 1, '2027-01-15 00:00+00', NULL),
+    ('00000000-0000-4000-9000-000000000004', 'New promocodes!', '/banners/promocodes.svg', 'https://github.com/killerquinn', 'small', 2, NULL, NULL),
+    ('00000000-0000-4000-9000-000000000002', 'Cyberpunk 2077', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg', '/store?q=cyberpunk', 'small', 3, NULL, NULL),
+    ('00000000-0000-4000-9000-000000000003', 'Xbox games', 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_hero.jpg', '/store?platform=xbox', 'small', 4, NULL, NULL)
+ON CONFLICT (id) DO UPDATE SET
+    title = EXCLUDED.title, image_url = EXCLUDED.image_url, link_url = EXCLUDED.link_url, size = EXCLUDED.size,
+    position = EXCLUDED.position, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at;

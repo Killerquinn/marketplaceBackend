@@ -30,7 +30,7 @@ type seedKey struct {
 	SoldAt  *time.Time
 }
 
-// Run is safe to repeat: existing rows are kept.
+// Run is safe to repeat: existing rows are kept, only banners are updated.
 func Run(ctx context.Context, pool *pgxpool.Pool, cipher *crypto.Cipher) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, sql.Seed, pgx.QueryExecModeSimpleProtocol); err != nil {
