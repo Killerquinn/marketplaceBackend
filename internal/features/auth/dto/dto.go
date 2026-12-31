@@ -41,6 +41,11 @@ type CurrentUser struct {
 	Username  string
 }
 
+// DemoReveal is what demo mode shows instead of sending an email. Value is empty if there was nothing to send.
+type DemoReveal struct {
+	Value string
+}
+
 type ClientInfo struct {
 	IP        string
 	UserAgent string

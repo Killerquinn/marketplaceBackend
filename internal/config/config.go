@@ -33,6 +33,11 @@ type Config struct {
 	Keys     KeysConfig     `envPrefix:"KEYS_"`
 	Mailer   MailerConfig   `envPrefix:"MAILER_"`
 	Options  Options        `envPrefix:"OPTIONS_"`
+
+	// DemoMode returns signup codes and login links in the API response instead of emailing them,
+	// so anyone can log in as any user. Production also needs DemoModeAllowed.
+	DemoMode        bool `env:"DEMO_MODE" envDefault:"false"`
+	DemoModeAllowed bool `env:"DEMO_MODE_ALLOWED" envDefault:"false"`
 }
 
 type ServerConfig struct {
@@ -128,6 +133,10 @@ func validate(cfg *Config) error {
 		return nil
 	}
 
+	if cfg.DemoMode && !cfg.DemoModeAllowed {
+		return fmt.Errorf("APP_DEMO_MODE lets anyone log in as any user, production refuses it without APP_DEMO_MODE_ALLOWED=true")
+	}
+
 	if len(cfg.Auth.OTPSecret) < 32 {
 		return fmt.Errorf("APP_AUTH_OTP_SECRET must be at least 32 chars in production (openssl rand -hex 32)")
 	}
@@ -139,7 +148,8 @@ func validate(cfg *Config) error {
 		return fmt.Errorf("APP_OPTIONS_FRONTEND_URL must be the public frontend URL in production, got %q", cfg.Options.FrontendURL)
 	}
 
-	if cfg.Mailer.SMTPHost == "" {
+	// Demo mode sends no emails.
+	if cfg.Mailer.SMTPHost == "" && !cfg.DemoMode {
 		return fmt.Errorf("APP_MAILER_SMTP_HOST is required in production, login links must not end up in the logs")
 	}
 

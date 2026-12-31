@@ -30,6 +30,13 @@ func TestValidateProduction(t *testing.T) {
 		{"short secret", func(c *Config) { c.Auth.OTPSecret = "short" }, "APP_AUTH_OTP_SECRET"},
 		{"example secret", func(c *Config) { c.Auth.OTPSecret = exampleOTPSecret }, ".env.example"},
 		{"example key", func(c *Config) { c.Keys.EncryptionKey = exampleEncryptionKey }, ".env.example"},
+		{"demo mode", func(c *Config) { c.DemoMode = true }, "APP_DEMO_MODE_ALLOWED"},
+		{"demo mode allowed", func(c *Config) { c.DemoMode, c.DemoModeAllowed = true, true }, ""},
+		{"allowed demo mode needs no smtp", func(c *Config) {
+			c.DemoMode, c.DemoModeAllowed, c.Mailer = true, true, MailerConfig{}
+		}, ""},
+		{"allowed alone doesn't replace smtp", func(c *Config) { c.DemoModeAllowed, c.Mailer = true, MailerConfig{} }, "APP_MAILER_SMTP_HOST"},
+		{"local demo mode", func(c *Config) { c.Server.Env, c.DemoMode = EnvLocal, true }, ""},
 		{"local needs no smtp", func(c *Config) { c.Server.Env, c.Mailer = EnvLocal, MailerConfig{} }, ""},
 	}
 	for _, tt := range tests {

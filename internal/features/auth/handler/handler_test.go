@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 )
 
 type fakeService struct {
+	demo      *dto.DemoReveal
 	err       error
 	authErr   error
 	email     string
@@ -26,9 +28,9 @@ type fakeService struct {
 	userID    string
 }
 
-func (f *fakeService) Register(_ context.Context, email string) error {
+func (f *fakeService) Register(_ context.Context, email string) (*dto.DemoReveal, error) {
 	f.email = email
-	return f.err
+	return f.demo, f.err
 }
 
 func (f *fakeService) VerifyRegistration(_ context.Context, email, code string, client dto.ClientInfo) (dto.NewSession, error) {
@@ -36,9 +38,9 @@ func (f *fakeService) VerifyRegistration(_ context.Context, email, code string, 
 	return dto.NewSession{Token: "session-token", ExpiresAt: time.Now().Add(time.Hour)}, f.err
 }
 
-func (f *fakeService) Login(_ context.Context, email string) error {
+func (f *fakeService) Login(_ context.Context, email string) (*dto.DemoReveal, error) {
 	f.email = email
-	return f.err
+	return f.demo, f.err
 }
 
 func (f *fakeService) VerifyLogin(_ context.Context, token string, client dto.ClientInfo) (dto.NewSession, error) {
@@ -164,6 +166,36 @@ func TestStatusCodes(t *testing.T) {
 				t.Error("a failed request set a cookie")
 			}
 		})
+	}
+}
+
+func TestDemoFields(t *testing.T) {
+	for path, field := range map[string]string{"/auth/register": "demo_code", "/auth/login": "demo_link"} {
+		for name, tt := range map[string]struct {
+			demo *dto.DemoReveal
+			want string // empty: the field must not exist
+		}{
+			"off":             {nil, ""},
+			"on":              {&dto.DemoReveal{Value: "abc"}, `"abc"`},
+			"nothing to send": {&dto.DemoReveal{}, "null"},
+		} {
+			t.Run(path+" "+name, func(t *testing.T) {
+				f := newFixture()
+				f.service.demo = tt.demo
+				rec := f.post(path, `{"email":"john@test.com"}`)
+				assertStatus(t, rec, http.StatusAccepted)
+				var body map[string]json.RawMessage
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				if got := string(body[field]); got != tt.want {
+					t.Errorf("%s = %q, want %q", field, got, tt.want)
+				}
+				if tt.demo == nil && len(body) != 1 {
+					t.Errorf("a normal response has extra fields: %s", rec.Body)
+				}
+			})
+		}
 	}
 }
 

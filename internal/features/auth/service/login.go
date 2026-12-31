@@ -13,30 +13,34 @@ import (
 )
 
 // Login emails a magic link. Unknown and blocked users get nothing, and the caller can't tell.
-func (a *Auth) Login(ctx context.Context, email string) error {
+// In demo mode the link is returned instead of emailed.
+func (a *Auth) Login(ctx context.Context, email string) (*dto.DemoReveal, error) {
 	const op = "auth.Login"
 
 	user, err := a.users.FindByEmail(ctx, email)
 	if errors.Is(err, shared.ErrNotFound) {
-		return nil
+		return a.demoReveal(""), nil
 	}
 	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	if user.IsBlocked {
-		return nil
+		return a.demoReveal(""), nil
 	}
 
 	token := genfuncs.GenerateToken()
 	if err := a.tokens.SaveLoginLink(ctx, email, hashfuncs.HashToken(token), tokenTTL); err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
 	link := a.cfg.FrontendURL + "/auth/magic?token=" + token
+	if a.cfg.DemoMode {
+		return a.demoReveal(link), nil
+	}
 	a.sendInBackground(ctx, func(ctx context.Context) error {
 		return a.mailer.SendLoginLink(ctx, email, link)
 	})
-	return nil
+	return nil, nil
 }
 
 func (a *Auth) VerifyLogin(ctx context.Context, token string, client dto.ClientInfo) (dto.NewSession, error) {

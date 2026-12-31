@@ -35,6 +35,11 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 		return nil, fmt.Errorf("app.New: %w", err)
 	}
 
+	if cfg.DemoMode {
+		log.Warn("DEMO MODE: codes and login links are returned by the API, anyone can log in as any user")
+	} else if cfg.Mailer.SMTPHost == "" {
+		log.Warn("SMTP is not configured, codes and login links are written to this log")
+	}
 	mail, err := newMailer(log, cfg.Mailer)
 	if err != nil {
 		return nil, fmt.Errorf("app.New: %w", err)
@@ -50,6 +55,7 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 			OTPSecret:   cfg.Auth.OTPSecret,
 			SessionTTL:  cfg.Auth.SessionTTL,
 			FrontendURL: cfg.Options.FrontendURL,
+			DemoMode:    cfg.DemoMode,
 		},
 	)
 
@@ -69,7 +75,6 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 // newMailer falls back to the log. In production the config requires SMTP.
 func newMailer(log *zap.Logger, cfg config.MailerConfig) (authservice.Mailer, error) {
 	if cfg.SMTPHost == "" {
-		log.Warn("SMTP is not configured, codes and login links are written to this log")
 		return mailer.NewLog(log), nil
 	}
 	return mailer.NewSMTP(mailer.SMTPConfig{

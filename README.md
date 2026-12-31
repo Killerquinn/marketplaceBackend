@@ -16,7 +16,7 @@ docker compose up --build
 
 Open http://localhost:3000 when the `seed` container has finished.
 
-**Codes and login links.** Without SMTP settings no email is sent, and the text is written to the backend log:
+**Codes and login links** are shown on the page, because `.env.example` turns on [demo mode](#demo-mode). With `APP_DEMO_MODE=false` they are emailed, or written to the backend log if there are no SMTP settings:
 
 ```bash
 docker compose logs backend | grep email
@@ -42,7 +42,8 @@ docker compose down -v                  # stop and delete the data
 - `WEB_PORT`: another port for the site if 3000 is taken.
 - `POSTGRES_PASSWORD`: Postgres stores it on the first start. After changing it, run `docker compose down -v`.
 - `APP_KEYS_ENCRYPTION_KEY`: the stored keys can't be read with another one, so changing it also needs `down -v`.
-- `APP_MAILER_SMTP_HOST` and the lines below it: send real emails instead of logging them.
+- `APP_DEMO_MODE`: show codes and login links on the page, see [demo mode](#demo-mode).
+- `APP_MAILER_SMTP_HOST` and the lines below it: send real emails instead of logging them. Demo mode must be off.
 - `FRONTEND_DIR`: where the frontend is, if it isn't in `../marketplaceFrontend`.
 
 ## Run without Docker
@@ -104,6 +105,20 @@ No passwords. A new user gets a code by email, an existing one gets a login link
 | `POST /api/auth/logout`, `/logout-all` | ends this session, or all of them |
 
 `register` and `login` answer the same whether or not the email has an account.
+
+### Demo mode
+
+A convenience for reviewers, **not a real auth flow**. With `APP_DEMO_MODE=true` nothing is emailed or logged. The code or link is in the API response, and the site shows it in a "Demo mode" box:
+
+| Endpoint | Extra field | `null` means |
+|---|---|---|
+| `POST /api/auth/register` | `demo_code` | the email already has an account |
+| `POST /api/auth/login` | `demo_link` | no account, or it's blocked |
+
+- **It proves nothing about who you are.** Anyone who types an email can log in as that user and see their orders and keys, and can find out which emails are registered. Use it only with demo data in its own database.
+- It is off by default, and then the response has no such fields. `.env.example` turns it on for reviewers.
+- With `APP_SERVER_ENV=production` the API refuses to start in demo mode, unless `APP_DEMO_MODE_ALLOWED=true` is set too. SMTP settings aren't required then.
+- Everything else is the real flow: rate limits, 15 minutes, single use, 5 attempts per code.
 
 ## Homepage
 

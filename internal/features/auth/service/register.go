@@ -16,30 +16,34 @@ import (
 const maxUsernameTries = 3
 
 // Register emails a signup code. A taken email gets nothing, and the caller can't tell.
-func (a *Auth) Register(ctx context.Context, email string) error {
+// In demo mode the code is returned instead of emailed.
+func (a *Auth) Register(ctx context.Context, email string) (*dto.DemoReveal, error) {
 	const op = "auth.Register"
 
 	exists, err := a.users.EmailExists(ctx, email)
 	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	if exists {
-		return nil
+		return a.demoReveal(""), nil
 	}
 
 	code, err := genfuncs.GenerateCode()
 	if err != nil {
-		return fmt.Errorf("%s: generate code: %w", op, err)
+		return nil, fmt.Errorf("%s: generate code: %w", op, err)
 	}
 
 	if err := a.tokens.SaveSignupCode(ctx, email, hashfuncs.HashCode(a.cfg.OTPSecret, email, code), tokenTTL); err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
+	if a.cfg.DemoMode {
+		return a.demoReveal(code), nil
+	}
 	a.sendInBackground(ctx, func(ctx context.Context) error {
 		return a.mailer.SendSignupCode(ctx, email, code)
 	})
-	return nil
+	return nil, nil
 }
 
 // VerifyRegistration creates the account and logs the new user in.

@@ -155,8 +155,8 @@ func (f *fixture) assertNothingSent(t *testing.T) {
 func TestRegisterSendsCodeAndStoresOnlyItsHash(t *testing.T) {
 	f := newFixture()
 
-	if err := f.auth.Register(context.Background(), testEmail); err != nil {
-		t.Fatal(err)
+	if demo, err := f.auth.Register(context.Background(), testEmail); err != nil || demo != nil {
+		t.Fatalf("demo = %v, err = %v", demo, err)
 	}
 
 	code := f.waitForMail(t)
@@ -175,7 +175,7 @@ func TestRegisterTakenEmailSendsNothing(t *testing.T) {
 	f := newFixture()
 	f.users.exists = true
 
-	if err := f.auth.Register(context.Background(), testEmail); err != nil {
+	if demo, err := f.auth.Register(context.Background(), testEmail); err != nil || demo != nil {
 		t.Fatalf("a taken email must look like success, got %v", err)
 	}
 	f.assertNothingSent(t)
@@ -233,8 +233,8 @@ func TestLoginSendsLinkAndStoresOnlyItsHash(t *testing.T) {
 	f := newFixture()
 	f.users.user = dto.User{ID: "1", Email: testEmail}
 
-	if err := f.auth.Login(context.Background(), testEmail); err != nil {
-		t.Fatal(err)
+	if demo, err := f.auth.Login(context.Background(), testEmail); err != nil || demo != nil {
+		t.Fatalf("demo = %v, err = %v", demo, err)
 	}
 
 	token, ok := strings.CutPrefix(f.waitForMail(t), "https://shop.test/auth/magic?token=")
@@ -253,7 +253,7 @@ func TestLoginUnknownOrBlockedSendsNothing(t *testing.T) {
 	t.Run("unknown", func(t *testing.T) {
 		f := newFixture()
 		f.users.err = shared.ErrNotFound
-		if err := f.auth.Login(context.Background(), testEmail); err != nil {
+		if demo, err := f.auth.Login(context.Background(), testEmail); err != nil || demo != nil {
 			t.Fatalf("an unknown email must look like success, got %v", err)
 		}
 		f.assertNothingSent(t)
@@ -261,7 +261,7 @@ func TestLoginUnknownOrBlockedSendsNothing(t *testing.T) {
 	t.Run("blocked", func(t *testing.T) {
 		f := newFixture()
 		f.users.user = dto.User{ID: "1", Email: testEmail, IsBlocked: true}
-		if err := f.auth.Login(context.Background(), testEmail); err != nil {
+		if demo, err := f.auth.Login(context.Background(), testEmail); err != nil || demo != nil {
 			t.Fatalf("a blocked user must look like success, got %v", err)
 		}
 		f.assertNothingSent(t)
@@ -323,4 +323,70 @@ func TestLogout(t *testing.T) {
 	if err := f.auth.LogoutAll(context.Background(), "user-1"); err != nil || f.sessions.deletedUser != "user-1" {
 		t.Errorf("LogoutAll: err = %v, deleted = %q", err, f.sessions.deletedUser)
 	}
+}
+
+func TestDemoModeReturnsInsteadOfSending(t *testing.T) {
+	newDemo := func() *fixture {
+		f := newFixture()
+		f.auth.cfg.DemoMode = true
+		return f
+	}
+	assertNoMail := func(t *testing.T, f *fixture) {
+		t.Helper()
+		select {
+		case <-f.mailer.sent:
+			t.Error("an email was sent")
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	assertEmpty := func(t *testing.T, f *fixture, demo *dto.DemoReveal, err error) {
+		t.Helper()
+		if err != nil || demo == nil || demo.Value != "" {
+			t.Errorf("demo = %v, err = %v", demo, err)
+		}
+		f.assertNothingSent(t)
+	}
+
+	t.Run("code", func(t *testing.T) {
+		f := newDemo()
+		demo, err := f.auth.Register(context.Background(), testEmail)
+		if err != nil || demo == nil {
+			t.Fatalf("demo = %v, err = %v", demo, err)
+		}
+		if f.tokens.savedHash != hashfuncs.HashCode("secret", testEmail, demo.Value) {
+			t.Error("saved hash doesn't match the returned code")
+		}
+		assertNoMail(t, f)
+	})
+	t.Run("link", func(t *testing.T) {
+		f := newDemo()
+		f.users.user = dto.User{ID: "1", Email: testEmail}
+		demo, err := f.auth.Login(context.Background(), testEmail)
+		if err != nil || demo == nil {
+			t.Fatalf("demo = %v, err = %v", demo, err)
+		}
+		token, ok := strings.CutPrefix(demo.Value, "https://shop.test/auth/magic?token=")
+		if !ok || f.tokens.savedHash != hashfuncs.HashToken(token) {
+			t.Error("saved hash doesn't match the returned link")
+		}
+		assertNoMail(t, f)
+	})
+	t.Run("taken email", func(t *testing.T) {
+		f := newDemo()
+		f.users.exists = true
+		demo, err := f.auth.Register(context.Background(), testEmail)
+		assertEmpty(t, f, demo, err)
+	})
+	t.Run("unknown email", func(t *testing.T) {
+		f := newDemo()
+		f.users.err = shared.ErrNotFound
+		demo, err := f.auth.Login(context.Background(), testEmail)
+		assertEmpty(t, f, demo, err)
+	})
+	t.Run("blocked user", func(t *testing.T) {
+		f := newDemo()
+		f.users.user = dto.User{ID: "1", Email: testEmail, IsBlocked: true}
+		demo, err := f.auth.Login(context.Background(), testEmail)
+		assertEmpty(t, f, demo, err)
+	})
 }

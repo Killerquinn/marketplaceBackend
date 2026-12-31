@@ -27,15 +27,17 @@ step "nginx sends /api to the backend"
 call GET /api/homepage | grep -q '"best_sellers"' || fail "no demo data"
 step "the demo data is there"
 
-call POST /api/auth/register "{\"email\":\"$email\"}" >/dev/null
-code=""
+answer=$(call POST /api/auth/register "{\"email\":\"$email\"}")
+code=$(field demo_code <<<"$answer" || true)
+where="response (demo mode)"
 for _ in $(seq 10); do
-  code=$(docker compose logs --no-log-prefix backend | grep -F "$email" | grep -oE '"code": "[0-9]{6}"' | tail -1 | grep -oE '[0-9]{6}' || true)
   [ -n "$code" ] && break
-  sleep 1
+  where="backend log"
+  code=$(docker compose logs --no-log-prefix backend | grep -F "$email" | grep -oE '"code": "[0-9]{6}"' | tail -1 | grep -oE '[0-9]{6}' || true)
+  [ -n "$code" ] || sleep 1
 done
 [ -n "$code" ] || fail "no code in the backend log (is SMTP configured?)"
-step "the code is in the backend log"
+step "the code is in the $where"
 call POST /api/auth/register/verify "{\"email\":\"$email\",\"code\":\"$code\"}" >/dev/null
 call GET /api/cart >/dev/null || fail "the session cookie doesn't work"
 step "registered and logged in"

@@ -43,6 +43,7 @@ type Config struct {
 	OTPSecret   string
 	SessionTTL  time.Duration
 	FrontendURL string
+	DemoMode    bool
 }
 
 type Auth struct {
@@ -63,6 +64,14 @@ func New(log *zap.Logger, users UserRepo, tokens TokenRepo, sessions SessionRepo
 		mailer:   mailer,
 		cfg:      cfg,
 	}
+}
+
+// demoReveal returns nil unless demo mode is on, so a code or link can't reach a normal response.
+func (a *Auth) demoReveal(value string) *dto.DemoReveal {
+	if !a.cfg.DemoMode {
+		return nil
+	}
+	return &dto.DemoReveal{Value: value}
 }
 
 // sendInBackground keeps response time the same whether or not an email is sent.

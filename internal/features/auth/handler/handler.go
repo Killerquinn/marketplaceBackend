@@ -23,9 +23,9 @@ const (
 )
 
 type Service interface {
-	Register(ctx context.Context, email string) error
+	Register(ctx context.Context, email string) (*dto.DemoReveal, error)
 	VerifyRegistration(ctx context.Context, email, code string, client dto.ClientInfo) (dto.NewSession, error)
-	Login(ctx context.Context, email string) error
+	Login(ctx context.Context, email string) (*dto.DemoReveal, error)
 	VerifyLogin(ctx context.Context, token string, client dto.ClientInfo) (dto.NewSession, error)
 	Logout(ctx context.Context, sessionID string) error
 	LogoutAll(ctx context.Context, userID string) error
@@ -80,13 +80,12 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.Register(r.Context(), email); err != nil {
+	demo, err := h.service.Register(r.Context(), email)
+	if err != nil {
 		internalError(w, err)
 		return
 	}
-	respond.JSON(w, http.StatusAccepted, map[string]string{
-		"message": "If this email can be registered, we sent a code to it",
-	})
+	respondSent(w, "If this email can be registered, we sent a code to it", "demo_code", demo)
 }
 
 func (h *Handler) verifyRegistration(w http.ResponseWriter, r *http.Request) {
@@ -130,13 +129,12 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.Login(r.Context(), email); err != nil {
+	demo, err := h.service.Login(r.Context(), email)
+	if err != nil {
 		internalError(w, err)
 		return
 	}
-	respond.JSON(w, http.StatusAccepted, map[string]string{
-		"message": "If this email is registered, we sent a login link to it",
-	})
+	respondSent(w, "If this email is registered, we sent a login link to it", "demo_link", demo)
 }
 
 func (h *Handler) verifyLogin(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +185,19 @@ func (h *Handler) LogoutAll(w http.ResponseWriter, r *http.Request) {
 	}
 	clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// respondSent adds demoField only in demo mode. It is null if there was nothing to send.
+func respondSent(w http.ResponseWriter, message, demoField string, demo *dto.DemoReveal) {
+	body := map[string]any{"message": message}
+	if demo != nil {
+		body["message"] = "Demo mode: no email was sent"
+		body[demoField] = nil
+		if demo.Value != "" {
+			body[demoField] = demo.Value
+		}
+	}
+	respond.JSON(w, http.StatusAccepted, body)
 }
 
 func setSessionCookie(w http.ResponseWriter, session dto.NewSession) {
