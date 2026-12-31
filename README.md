@@ -46,3 +46,26 @@ An unknown slug gives 404. A product that is out of stock gives 200 with `offers
 - **One stock rule.** The catalog and the product page share one SQL condition for an available key, so they can't disagree.
 - **Search.** It uses `word_similarity > 0.4` from `pg_trgm`. Plain `similarity` compares the query with the whole title, so "witcher" missed the long "Game of the Year Edition" title.
 - **Relevance.** It is the default sort when `q` is set, and equal matches go by sales. `sort=relevance` without `q` returns 400 instead of silently using another sort. Any other chosen sort is kept.
+
+## Cart
+
+Every endpoint needs a login. A guest cart lives in the browser's `localStorage` and is merged after login.
+All four return the whole cart with 200, so the frontend never needs a second request.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/cart` | the cart, read in one query |
+| `PUT /api/cart/items/{offer_id}` | `{"quantity": 2}` sets the quantity (it doesn't add to it), `0` removes the item |
+| `DELETE /api/cart/items/{offer_id}` | removes the item, also succeeds if it isn't there |
+| `POST /api/cart/merge` | `{"items": [{"offer_id": "...", "quantity": 2}]}` adds the guest cart to the saved one |
+
+`PUT` errors: 400 for a quantity outside 0-10, 404 for an unknown or inactive offer, and 409 when there isn't enough stock: `{"error": "only 3 available", "available_count": 3}`.
+
+### Decisions
+
+- **Nothing is reserved.** Keys are reserved only when an order is created. Prices, stock and the total are read fresh on every request.
+- **Unavailable items stay visible.** An item is `unavailable` when its offer is inactive or has fewer available keys than its quantity. It isn't counted in `total_cents`. `available_count: 0` means it can't be bought at all.
+- **Limit.** Up to 10 keys per offer, so the same product can be bought from several sellers.
+- **Single currency.** This is a deliberate limitation: everything is in EUR, and multi-currency is out of scope. The `currency` columns stay for later, but a cart can't mix currencies, so an offer in another currency gives 409.
+- **Merge.** Quantities are summed, then capped at the stock and at 10. Inactive, unknown and sold-out offers are skipped and never delete a saved item. Everything capped or skipped is listed in `adjusted`, where `quantity` is what the cart holds now.
+- **Repeated merge.** Merging the same guest cart twice adds it twice, so the frontend must clear `localStorage` after a 200.

@@ -28,6 +28,14 @@ _Avoid_: Listing, deal
 All **Products** a visitor can buy right now, meaning those with at least one active **Offer** that has an **Available key**.
 _Avoid_: Store, inventory
 
+**Cart**:
+The **Offers** a **User** intends to buy, with a quantity for each. It reserves no **Keys** and fixes no prices.
+_Avoid_: Basket, bag
+
+**Guest cart**:
+A cart kept in a visitor's browser before they log in, merged into the **User**'s **Cart** when they do.
+_Avoid_: Anonymous cart, local cart
+
 **Order**:
 A **Customer**'s purchase of one or more **Keys**, which is either pending or paid.
 _Avoid_: Purchase, transaction

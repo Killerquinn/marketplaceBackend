@@ -3,7 +3,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/killerquinn/marketplaceBackend/internal/features/auth/dto"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
+	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/request"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/respond"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared"
 	"go.uber.org/zap"
@@ -66,7 +66,7 @@ func Register(r chi.Router, service Service, ipLimiter IPLimiter, emailLimiter E
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	var req dto.RegisterRequest
-	if !decode(w, r, &req) {
+	if !request.DecodeJSON(w, r, &req, maxBodyBytes) {
 		return
 	}
 
@@ -91,7 +91,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) verifyRegistration(w http.ResponseWriter, r *http.Request) {
 	var req dto.VerifyRegistrationRequest
-	if !decode(w, r, &req) {
+	if !request.DecodeJSON(w, r, &req, maxBodyBytes) {
 		return
 	}
 
@@ -115,7 +115,7 @@ func (h *Handler) verifyRegistration(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	var req dto.LoginRequest
-	if !decode(w, r, &req) {
+	if !request.DecodeJSON(w, r, &req, maxBodyBytes) {
 		return
 	}
 
@@ -140,7 +140,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) verifyLogin(w http.ResponseWriter, r *http.Request) {
 	var req dto.MagicLinkRequest
-	if !decode(w, r, &req) {
+	if !request.DecodeJSON(w, r, &req, maxBodyBytes) {
 		return
 	}
 
@@ -216,15 +216,6 @@ func clientInfo(r *http.Request) dto.ClientInfo {
 		IP:        middlewares.ClientIP(r),
 		UserAgent: strings.ToValidUTF8(userAgent, ""),
 	}
-}
-
-func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
-	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
-		respond.Error(w, http.StatusBadRequest, "invalid JSON body")
-		return false
-	}
-	return true
 }
 
 func internalError(w http.ResponseWriter, err error) {

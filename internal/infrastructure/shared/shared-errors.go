@@ -1,7 +1,10 @@
 // Package shared holds the errors used across features and layers.
 package shared
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
 	ErrInvalidEmail  = errors.New("invalid email")
@@ -24,5 +27,22 @@ var (
 	ErrRelevanceNeedsSearch = errors.New("sort=relevance needs q")
 	ErrProductNotFound      = errors.New("product not found")
 
+	ErrOfferNotFound        = errors.New("offer not found")
+	ErrInvalidQuantity      = errors.New("quantity must be between 0 and 10")
+	ErrInvalidMergeQuantity = errors.New("every quantity must be 1 or more")
+	ErrCartCurrency         = errors.New("only EUR offers can be added to the cart")
+
 	ErrNoMailer = errors.New("no real mailer yet, and the log mailer would write login links to production logs")
 )
+
+// NotEnoughStockError tells how many keys can still be bought.
+type NotEnoughStockError struct {
+	Available int
+}
+
+func (e NotEnoughStockError) Error() string {
+	if e.Available == 0 {
+		return "out of stock"
+	}
+	return fmt.Sprintf("only %d available", e.Available)
+}

@@ -4,18 +4,20 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/killerquinn/marketplaceBackend/internal/config"
 	"github.com/killerquinn/marketplaceBackend/internal/features/auth/dto"
 	authservice "github.com/killerquinn/marketplaceBackend/internal/features/auth/service"
+	cartservice "github.com/killerquinn/marketplaceBackend/internal/features/cart/service"
 	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
 	"go.uber.org/zap"
 )
 
 func TestRoutes(t *testing.T) {
-	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{}, &catalogservice.Catalog{})
+	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{}, &catalogservice.Catalog{}, &cartservice.Cart{})
 
 	tests := []struct {
 		method, path string
@@ -29,6 +31,10 @@ func TestRoutes(t *testing.T) {
 		{http.MethodPost, "/api/auth/logout", 401},
 		{http.MethodGet, "/api/catalog?limit=0", 400},
 		{http.MethodPost, "/api/auth/logout-all", 401},
+		{http.MethodGet, "/api/cart", 401},
+		{http.MethodPut, "/api/cart/items/x", 401},
+		{http.MethodDelete, "/api/cart/items/x", 401},
+		{http.MethodPost, "/api/cart/merge", 401},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
@@ -55,7 +61,7 @@ func (fakeSessions) DeleteAll(context.Context, string) error { return nil }
 
 func TestLogoutWithSession(t *testing.T) {
 	auth := authservice.New(zap.NewNop(), nil, nil, fakeSessions{}, nil, authservice.Config{})
-	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{})
+	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, &cartservice.Cart{})
 
 	for _, path := range []string{"/api/auth/logout", "/api/auth/logout-all"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
@@ -65,5 +71,20 @@ func TestLogoutWithSession(t *testing.T) {
 		if rec.Code != http.StatusNoContent {
 			t.Errorf("%s: status = %d, want 204", path, rec.Code)
 		}
+	}
+}
+
+func TestCartWithSession(t *testing.T) {
+	auth := authservice.New(zap.NewNop(), nil, nil, fakeSessions{}, nil, authservice.Config{})
+	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, cartservice.New(nil))
+
+	path := "/api/cart/items/aaaaaaaa-0000-4000-8000-000000000000"
+	req := httptest.NewRequest(http.MethodPut, path, strings.NewReader(`{"quantity":11}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: middlewares.SessionCookie, Value: "token"})
+	rec := httptest.NewRecorder()
+	app.router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400 from the cart, not 401", rec.Code)
 	}
 }

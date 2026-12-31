@@ -1,7 +1,6 @@
 package repo
 
-// availableKey is the only definition of a key that can be bought now. It needs digital_keys as k.
-const availableKey = `(k.status = 'available' OR (k.status = 'reserved' AND k.reserved_until < now()))`
+import sqlparts "github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared/sql-parts"
 
 // catalogQuery finds every matching product with its cheapest available offer.
 // It uses $1-$6 and is the base of the page and count queries.
@@ -23,7 +22,7 @@ WITH catalog AS (
               SELECT 1
               FROM digital_keys k
               WHERE k.offer_id = o.id
-                AND ` + availableKey + `
+                AND ` + sqlparts.AvailableKey + `
           )
         ORDER BY o.price_cents, o.id
         LIMIT 1
@@ -104,7 +103,7 @@ SELECT o.id, s.id, s.name, s.rating::float8, s.avatar,
        count(*) AS available_count
 FROM offers o
 JOIN sellers s ON s.id = o.seller_id
-JOIN digital_keys k ON k.offer_id = o.id AND ` + availableKey + `
+JOIN digital_keys k ON k.offer_id = o.id AND ` + sqlparts.AvailableKey + `
 WHERE o.product_id = $1
   AND o.is_active
 GROUP BY o.id, s.id
