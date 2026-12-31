@@ -21,7 +21,6 @@ import (
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/rest"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/mailer"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/payments"
-	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared"
 	"go.uber.org/zap"
 )
 
@@ -31,11 +30,12 @@ type App struct {
 }
 
 func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) {
-	if cfg.Server.Env == config.EnvProduction {
-		return nil, fmt.Errorf("app.New: %w", shared.ErrNoMailer)
+	cipher, err := crypto.New(cfg.Keys.EncryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("app.New: %w", err)
 	}
 
-	cipher, err := crypto.New(cfg.Keys.EncryptionKey)
+	mail, err := newMailer(log, cfg.Mailer)
 	if err != nil {
 		return nil, fmt.Errorf("app.New: %w", err)
 	}
@@ -45,7 +45,7 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 		authrepo.NewUsers(pool),
 		authrepo.NewTokens(pool),
 		authrepo.NewSessions(pool),
-		mailer.NewLog(log),
+		mail,
 		authservice.Config{
 			OTPSecret:   cfg.Auth.OTPSecret,
 			SessionTTL:  cfg.Auth.SessionTTL,
@@ -64,6 +64,21 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 		RestServer: restServer,
 		orders:     ordersService,
 	}, nil
+}
+
+// newMailer falls back to the log. In production the config requires SMTP.
+func newMailer(log *zap.Logger, cfg config.MailerConfig) (authservice.Mailer, error) {
+	if cfg.SMTPHost == "" {
+		log.Warn("SMTP is not configured, codes and login links are written to this log")
+		return mailer.NewLog(log), nil
+	}
+	return mailer.NewSMTP(mailer.SMTPConfig{
+		Host:     cfg.SMTPHost,
+		Port:     cfg.SMTPPort,
+		Username: cfg.SMTPUsername,
+		Password: cfg.SMTPPassword,
+		From:     cfg.From,
+	})
 }
 
 // RunJobs runs the background jobs until ctx is cancelled.

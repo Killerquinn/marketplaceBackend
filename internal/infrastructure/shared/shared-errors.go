@@ -39,8 +39,6 @@ var (
 	ErrPaymentDeclined     = errors.New("payment declined")
 	ErrInvalidOrdersLimit  = errors.New("limit must be between 1 and 50")
 	ErrInvalidOrdersCursor = errors.New("cursor is invalid")
-
-	ErrNoMailer = errors.New("no real mailer yet, and the log mailer would write login links to production logs")
 )
 
 // NotEnoughStockError tells how many keys can still be bought.

@@ -20,6 +20,12 @@ const (
 	EnvProduction  = "production"
 )
 
+// The values of .env.example.
+const (
+	exampleOTPSecret     = "local-only-not-a-secret-local-only-not-a-secret"
+	exampleEncryptionKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+)
+
 type Config struct {
 	Server   ServerConfig   `envPrefix:"SERVER_"`
 	Postgres PostgresConfig `envPrefix:"POSTGRES_"`
@@ -43,6 +49,7 @@ type ServerConfig struct {
 
 type PostgresConfig struct {
 	DSN                   string        `env:"DSN"`
+	MigrateOnStart        bool          `env:"MIGRATE_ON_START" envDefault:"false"`
 	MaxConnections        int32         `env:"MAX_CONNECTIONS" envDefault:"10"`
 	MinConnections        int32         `env:"MIN_CONNECTIONS" envDefault:"2"`
 	MaxConnectionLifetime time.Duration `env:"MAX_CONNECTION_LIFETIME" envDefault:"1h"`
@@ -60,9 +67,11 @@ type KeysConfig struct {
 }
 
 type MailerConfig struct {
-	APIKey string `env:"API_KEY"`
-	From   string `env:"FROM"`
-	Secret string `env:"SECRET"`
+	SMTPHost     string `env:"SMTP_HOST"` // empty: emails are written to the log
+	SMTPPort     int    `env:"SMTP_PORT" envDefault:"587"`
+	SMTPUsername string `env:"SMTP_USERNAME"`
+	SMTPPassword string `env:"SMTP_PASSWORD"`
+	From         string `env:"FROM"`
 }
 
 type Options struct {
@@ -111,26 +120,27 @@ func validate(cfg *Config) error {
 		}
 	}
 
+	if cfg.Mailer.SMTPHost != "" && cfg.Mailer.From == "" {
+		return fmt.Errorf("APP_MAILER_FROM is required with APP_MAILER_SMTP_HOST")
+	}
+
 	if cfg.Server.Env != EnvProduction {
 		return nil
 	}
 
-	secrets := map[string]string{
-		"APP_AUTH_OTP_SECRET": cfg.Auth.OTPSecret,
-		"APP_MAILER_SECRET":   cfg.Mailer.Secret,
+	if len(cfg.Auth.OTPSecret) < 32 {
+		return fmt.Errorf("APP_AUTH_OTP_SECRET must be at least 32 chars in production (openssl rand -hex 32)")
 	}
-	for name, value := range secrets {
-		if len(value) < 32 {
-			return fmt.Errorf("%s must be at least 32 chars in production (openssl rand -hex 32)", name)
-		}
+	if cfg.Auth.OTPSecret == exampleOTPSecret || cfg.Keys.EncryptionKey == exampleEncryptionKey {
+		return fmt.Errorf("the secrets from .env.example are public, create new ones for production (openssl rand -hex 32)")
 	}
 
 	if strings.Contains(cfg.Options.FrontendURL, "localhost") {
 		return fmt.Errorf("APP_OPTIONS_FRONTEND_URL must be the public frontend URL in production, got %q", cfg.Options.FrontendURL)
 	}
 
-	if cfg.Mailer.APIKey == "" || cfg.Mailer.From == "" {
-		return fmt.Errorf("APP_MAILER_API_KEY and APP_MAILER_FROM are required in production")
+	if cfg.Mailer.SMTPHost == "" {
+		return fmt.Errorf("APP_MAILER_SMTP_HOST is required in production, login links must not end up in the logs")
 	}
 
 	return nil

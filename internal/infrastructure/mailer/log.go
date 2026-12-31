@@ -1,4 +1,4 @@
-// Package mailer sends emails. Log is the local version: it writes them to the log.
+// Package mailer sends emails. Log is for local use: it writes them to the log.
 package mailer
 
 import (

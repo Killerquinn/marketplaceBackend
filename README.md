@@ -2,15 +2,58 @@
 
 Go REST API for an Eneba-style game key marketplace. Domain terms are in [GLOSSARY.md](GLOSSARY.md).
 
-## Run
+## Run with Docker
+
+The only requirement is Docker. Clone both repositories next to each other:
 
 ```bash
-psql "$DSN" -f migrations/000001_create_first_schema.up.sql
-psql "$DSN" -f migrations/000002_add_sold_at_to_digital_keys.up.sql
-psql "$DSN" -f migrations/000003_encrypt_keys_and_expire_orders.up.sql   # deletes unencrypted demo keys
-go run ./eneba/seed                # demo catalog with encrypted keys, safe to run again
-go run ./eneba/cmd                 # settings: see .env.example
+git clone https://github.com/Killerquinn/marketplaceBackend.git
+git clone https://github.com/Killerquinn/marketplaceFrontend.git
+cd marketplaceBackend
+cp .env.example .env
+docker compose up --build
 ```
+
+Open http://localhost:3000 when the `seed` container has finished.
+
+**Codes and login links.** Without SMTP settings no email is sent, and the text is written to the backend log:
+
+```bash
+docker compose logs backend | grep email
+```
+
+| Service | What it does |
+|---|---|
+| `db` | Postgres 16, data in the `db-data` volume |
+| `backend` | applies the missing migrations, then starts the API as a normal user |
+| `seed` | adds the demo products and stops, runs at every `up` |
+| `frontend` | nginx: the built site, and `/api` sent to the backend, so there is one origin and the cookie works |
+
+```bash
+docker compose up --build -d && ./scripts/docker-check.sh   # buys a product and checks every step
+docker compose run --rm backend seed    # add the demo products again, safe to repeat
+docker compose exec db psql -U abene    # look into the database
+docker compose down                     # stop, keep the data
+docker compose down -v                  # stop and delete the data
+```
+
+**Settings** are in `.env`, which git ignores. The values in `.env.example` are public and for local use only: with `APP_SERVER_ENV=production` the API refuses them.
+
+- `WEB_PORT`: another port for the site if 3000 is taken.
+- `POSTGRES_PASSWORD`: Postgres stores it on the first start. After changing it, run `docker compose down -v`.
+- `APP_KEYS_ENCRYPTION_KEY`: the stored keys can't be read with another one, so changing it also needs `down -v`.
+- `APP_MAILER_SMTP_HOST` and the lines below it: send real emails instead of logging them.
+- `FRONTEND_DIR`: where the frontend is, if it isn't in `../marketplaceFrontend`.
+
+## Run without Docker
+
+```bash
+cp .env.example .env               # set APP_POSTGRES_DSN and APP_POSTGRES_MIGRATE_ON_START=true
+go run ./eneba/cmd                 # applies the migrations and starts the API
+go run ./eneba/seed                # demo catalog with encrypted keys, safe to run again
+```
+
+If you applied the migrations by hand before, leave `APP_POSTGRES_MIGRATE_ON_START` off: the tool doesn't know about them and would start from the first one.
 
 ## Test
 
@@ -92,10 +135,6 @@ Product blocks hold up to 8 cards in the same format as `GET /api/catalog`.
 - **No product SQL here.** The blocks use the catalog service through a small interface, so the homepage can't show a product the catalog wouldn't.
 - **Failed blocks.** Each block gets two attempts of up to 2 seconds. If both fail, the error is logged and the block is left out. The client gets a 500 without details only if every block fails.
 - **Empty blocks** are left out too. If all are empty, the answer is 200 with `"blocks": []`.
-
-### Open: missing blocks on the frontend
-
-The frontend must render whatever blocks it gets and never expect a certain one. It can't tell a failed block from an empty one, because the reason is only in the logs. How the page should look when a block is missing is still to be decided.
 
 ## Cart
 

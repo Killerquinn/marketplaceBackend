@@ -30,6 +30,14 @@ func main() {
 		zap.String("env", cfg.Server.Env),
 	)
 
+	if cfg.Postgres.MigrateOnStart {
+		version, err := database.Migrate(cfg.Postgres.DSN)
+		if err != nil {
+			logger.Fatal("failed to apply migrations", zap.Error(err))
+		}
+		logger.Info("migrations applied", zap.Uint("version", version))
+	}
+
 	postgres, err := database.NewPool(cfg.Postgres)
 	if err != nil {
 		logger.Fatal("failed to connect to postgres", zap.Error(err))
