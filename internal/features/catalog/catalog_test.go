@@ -75,7 +75,7 @@ func TestSeededCatalog(t *testing.T) {
 
 	for _, query := range []string{
 		"sort=popular", "sort=popular&period=year", "sort=popular&period=month", "sort=popular&period=week",
-		"sort=newest", "sort=price_asc", "sort=price_desc",
+		"sort=newest", "sort=price_asc", "sort=price_desc", "sort=discount",
 	} {
 		t.Run(query, func(t *testing.T) {
 			var all dto.Page

@@ -152,7 +152,7 @@ func withDefaults(req dto.ListRequest) (dto.ListRequest, error) {
 		}
 	}
 	switch req.Sort {
-	case dto.SortPopular, dto.SortNewest, dto.SortPriceAsc, dto.SortPriceDesc:
+	case dto.SortPopular, dto.SortNewest, dto.SortPriceAsc, dto.SortPriceDesc, dto.SortDiscount:
 	case dto.SortRelevance:
 		if req.Search == "" {
 			return req, shared.ErrRelevanceNeedsSearch

@@ -306,7 +306,7 @@ func TestCursorVisitsEveryProductOnce(t *testing.T) {
 	}
 
 	filter := dto.Filter{Search: ptr("elden")}
-	for _, sort := range []string{dto.SortPopular, dto.SortNewest, dto.SortPriceAsc, dto.SortPriceDesc, dto.SortRelevance} {
+	for _, sort := range []string{dto.SortPopular, dto.SortNewest, dto.SortPriceAsc, dto.SortPriceDesc, dto.SortDiscount, dto.SortRelevance} {
 		t.Run(sort, func(t *testing.T) {
 			f.t = t
 			want := slugs(f.list(dto.PageQuery{Filter: filter, Sort: sort}))

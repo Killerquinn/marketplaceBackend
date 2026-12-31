@@ -29,7 +29,7 @@ The price on a card is the cheapest such offer.
 | `type`, `platform`, `region` | one or more, comma-separated: `platform=steam,xbox` |
 | `min_price`, `max_price` | cents, both ends included |
 | `q` | search by title, up to 100 characters |
-| `sort` | `popular`, `newest`, `price_asc`, `price_desc`, `relevance` |
+| `sort` | `popular`, `newest`, `price_asc`, `price_desc`, `discount` (biggest first, products without one last), `relevance` |
 | `period` | for `popular`: `all`, `year`, `month`, `week` (last 365, 30 and 7 days) |
 | `limit` | 1-60, default 24 |
 | `cursor` | `next_cursor` of the previous page |
@@ -47,6 +47,41 @@ An unknown slug gives 404. A product that is out of stock gives 200 with `offers
 - **One stock rule.** The catalog and the product page share one SQL condition for an available key, so they can't disagree.
 - **Search.** It uses `word_similarity > 0.4` from `pg_trgm`. Plain `similarity` compares the query with the whole title, so "witcher" missed the long "Game of the Year Edition" title.
 - **Relevance.** It is the default sort when `q` is set, and equal matches go by sales. `sort=relevance` without `q` returns 400 instead of silently using another sort. Any other chosen sort is kept.
+
+## Homepage
+
+`GET /api/homepage` needs no login and returns every block in the order it should be shown:
+
+```json
+{"blocks": [
+  {"type": "banners", "items": [{"id": "...", "title": "...", "image_url": "...", "link_url": "/store?platform=xbox", "size": "small"}]},
+  {"type": "best_sellers", "title": "Best sellers", "items": ["..."]},
+  {"type": "deals", "title": "Best deals", "items": ["..."]},
+  {"type": "lowest_prices", "title": "Lowest prices", "items": ["..."]},
+  {"type": "new", "title": "New arrivals", "items": ["..."]}
+]}
+```
+
+Product blocks hold up to 8 cards in the same format as `GET /api/catalog`.
+
+| Block | Content |
+|---|---|
+| `banners` | banners whose `starts_at` and `ends_at` allow them now, by `position` |
+| `best_sellers` | most keys sold in the last 30 days, filled up with the newest products if fewer than 8 sold |
+| `deals` | biggest discount first, only products with a discount |
+| `lowest_prices` | cheapest first |
+| `new` | newest first |
+
+### Decisions
+
+- **One endpoint, one loader per block.** The page needs a single request and the backend controls the order. Each block still has its own source, and they load in parallel.
+- **No product SQL here.** The blocks use the catalog service through a small interface, so the homepage can't show a product the catalog wouldn't.
+- **Failed blocks.** Each block gets two attempts of up to 2 seconds. If both fail, the error is logged and the block is left out. The client gets a 500 without details only if every block fails.
+- **Empty blocks** are left out too. If all are empty, the answer is 200 with `"blocks": []`.
+
+### Open: missing blocks on the frontend
+
+The frontend must render whatever blocks it gets and never expect a certain one. It can't tell a failed block from an empty one, because the reason is only in the logs. How the page should look when a block is missing is still to be decided.
 
 ## Cart
 

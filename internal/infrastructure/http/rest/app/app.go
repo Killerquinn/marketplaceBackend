@@ -13,6 +13,8 @@ import (
 	cartservice "github.com/killerquinn/marketplaceBackend/internal/features/cart/service"
 	catalogrepo "github.com/killerquinn/marketplaceBackend/internal/features/catalog/repo"
 	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
+	homepagerepo "github.com/killerquinn/marketplaceBackend/internal/features/homepage/repo"
+	homepageservice "github.com/killerquinn/marketplaceBackend/internal/features/homepage/service"
 	ordersrepo "github.com/killerquinn/marketplaceBackend/internal/features/orders/repo"
 	ordersservice "github.com/killerquinn/marketplaceBackend/internal/features/orders/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/crypto"
@@ -52,10 +54,11 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 	)
 
 	catalogService := catalogservice.New(catalogrepo.NewCatalog(pool))
+	homepageService := homepageservice.New(log, homepagerepo.NewBanners(pool), catalogService)
 	cartService := cartservice.New(cartrepo.NewCart(pool))
 	ordersService := ordersservice.New(log, ordersrepo.NewOrders(pool), payments.MockProvider{}, cipher)
 
-	restServer := rest.NewApp(log, cfg, authService, catalogService, cartService, ordersService)
+	restServer := rest.NewApp(log, cfg, authService, catalogService, homepageService, cartService, ordersService)
 
 	return &App{
 		RestServer: restServer,

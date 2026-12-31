@@ -6,6 +6,7 @@ const (
 	SortNewest    = "newest"
 	SortPriceAsc  = "price_asc"
 	SortPriceDesc = "price_desc"
+	SortDiscount  = "discount"
 	SortRelevance = "relevance"
 )
 

@@ -18,6 +18,8 @@ import (
 	cartservice "github.com/killerquinn/marketplaceBackend/internal/features/cart/service"
 	cataloghandler "github.com/killerquinn/marketplaceBackend/internal/features/catalog/handler"
 	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
+	homepagehandler "github.com/killerquinn/marketplaceBackend/internal/features/homepage/handler"
+	homepageservice "github.com/killerquinn/marketplaceBackend/internal/features/homepage/service"
 	ordershandler "github.com/killerquinn/marketplaceBackend/internal/features/orders/handler"
 	ordersservice "github.com/killerquinn/marketplaceBackend/internal/features/orders/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
@@ -32,7 +34,7 @@ type App struct {
 	port   string
 }
 
-func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth, catalogService *catalogservice.Catalog, cartService *cartservice.Cart, ordersService *ordersservice.Orders) *App {
+func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth, catalogService *catalogservice.Catalog, homepageService *homepageservice.Homepage, cartService *cartservice.Cart, ordersService *ordersservice.Orders) *App {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
@@ -59,6 +61,7 @@ func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth, 
 	router.Route("/api", func(r chi.Router) {
 		auth := authhandler.Register(r, authService, ipLimiter, emailLimiter)
 		cataloghandler.Register(r, catalogService)
+		homepagehandler.Register(r, homepageService)
 
 		r.Group(func(r chi.Router) {
 			r.Use(middlewares.RequireSession(authService))

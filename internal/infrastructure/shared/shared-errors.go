@@ -20,7 +20,7 @@ var (
 	ErrInvalidPrice         = errors.New("min_price and max_price must be whole numbers of cents, 0 or more")
 	ErrInvalidPriceRange    = errors.New("min_price can't be higher than max_price")
 	ErrInvalidLimit         = errors.New("limit must be between 1 and 60")
-	ErrInvalidSort          = errors.New("sort must be popular, newest, price_asc, price_desc or relevance")
+	ErrInvalidSort          = errors.New("sort must be popular, newest, price_asc, price_desc, discount or relevance")
 	ErrInvalidPeriod        = errors.New("period must be all, year, month or week")
 	ErrInvalidCursor        = errors.New("cursor is invalid or belongs to another sort")
 	ErrSearchTooLong        = errors.New("q can't be longer than 100 characters")

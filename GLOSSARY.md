@@ -22,11 +22,23 @@ _Avoid_: Vendor, merchant
 
 **Offer**:
 One **Seller**'s price for a **Product**. A Seller has at most one Offer per Product.
-_Avoid_: Listing, deal
+_Avoid_: Listing
 
 **Catalog**:
 All **Products** a visitor can buy right now, meaning those with at least one active **Offer** that has an **Available key**.
 _Avoid_: Store, inventory
+
+**Best seller**:
+A **Product** in the **Catalog** ranked by how many of its **Keys** were sold in the last 30 days.
+_Avoid_: Popular product, top product
+
+**Deal**:
+A **Product** in the **Catalog** whose cheapest available **Offer** is below its list price. A bigger discount makes a better Deal; a low price alone doesn't make one.
+_Avoid_: Sale, promotion
+
+**Banner**:
+A promotional picture on the homepage that links to a page of the marketplace, shown only between its start and end dates if it has them.
+_Avoid_: Ad, slide
 
 **Cart**:
 The **Offers** a **User** intends to buy, with a quantity for each. It reserves no **Keys** and fixes no prices.

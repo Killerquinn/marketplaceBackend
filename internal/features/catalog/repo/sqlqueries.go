@@ -43,6 +43,7 @@ ranked AS (
            CASE $7::text
                WHEN 'price_asc' THEN -c.price_cents
                WHEN 'price_desc' THEN c.price_cents
+               WHEN 'discount' THEN COALESCE(round((1 - c.price_cents::numeric / c.list_price_cents) * 10000), 0)::bigint
                WHEN 'newest' THEN (extract(epoch FROM c.created_at) * 1000000)::bigint
                WHEN 'relevance' THEN round(word_similarity($6, c.title) * 1000)::bigint
                ELSE sales.count

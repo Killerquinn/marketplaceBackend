@@ -12,13 +12,14 @@ import (
 	authservice "github.com/killerquinn/marketplaceBackend/internal/features/auth/service"
 	cartservice "github.com/killerquinn/marketplaceBackend/internal/features/cart/service"
 	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
+	homepageservice "github.com/killerquinn/marketplaceBackend/internal/features/homepage/service"
 	ordersservice "github.com/killerquinn/marketplaceBackend/internal/features/orders/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
 	"go.uber.org/zap"
 )
 
 func TestRoutes(t *testing.T) {
-	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{}, &catalogservice.Catalog{}, &cartservice.Cart{}, &ordersservice.Orders{})
+	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{}, &catalogservice.Catalog{}, &homepageservice.Homepage{}, &cartservice.Cart{}, &ordersservice.Orders{})
 
 	tests := []struct {
 		method, path string
@@ -66,7 +67,7 @@ func (fakeSessions) DeleteAll(context.Context, string) error { return nil }
 
 func TestLogoutWithSession(t *testing.T) {
 	auth := authservice.New(zap.NewNop(), nil, nil, fakeSessions{}, nil, authservice.Config{})
-	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, &cartservice.Cart{}, &ordersservice.Orders{})
+	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, &homepageservice.Homepage{}, &cartservice.Cart{}, &ordersservice.Orders{})
 
 	for _, path := range []string{"/api/auth/logout", "/api/auth/logout-all"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
@@ -81,7 +82,7 @@ func TestLogoutWithSession(t *testing.T) {
 
 func TestProtectedFeaturesWithSession(t *testing.T) {
 	auth := authservice.New(zap.NewNop(), nil, nil, fakeSessions{}, nil, authservice.Config{})
-	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, cartservice.New(nil), &ordersservice.Orders{})
+	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, &homepageservice.Homepage{}, cartservice.New(nil), &ordersservice.Orders{})
 
 	// Requests that the feature itself refuses, so a 401 means that the session was lost.
 	for _, tt := range []struct {
