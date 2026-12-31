@@ -2,6 +2,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -12,19 +13,29 @@ import (
 	cartservice "github.com/killerquinn/marketplaceBackend/internal/features/cart/service"
 	catalogrepo "github.com/killerquinn/marketplaceBackend/internal/features/catalog/repo"
 	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
+	ordersrepo "github.com/killerquinn/marketplaceBackend/internal/features/orders/repo"
+	ordersservice "github.com/killerquinn/marketplaceBackend/internal/features/orders/service"
+	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/crypto"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/rest"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/mailer"
+	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/payments"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/shared"
 	"go.uber.org/zap"
 )
 
 type App struct {
 	RestServer *rest.App
+	orders     *ordersservice.Orders
 }
 
 func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) {
 	if cfg.Server.Env == config.EnvProduction {
 		return nil, fmt.Errorf("app.New: %w", shared.ErrNoMailer)
+	}
+
+	cipher, err := crypto.New(cfg.Keys.EncryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("app.New: %w", err)
 	}
 
 	authService := authservice.New(
@@ -42,10 +53,17 @@ func New(log *zap.Logger, cfg *config.Config, pool *pgxpool.Pool) (*App, error) 
 
 	catalogService := catalogservice.New(catalogrepo.NewCatalog(pool))
 	cartService := cartservice.New(cartrepo.NewCart(pool))
+	ordersService := ordersservice.New(log, ordersrepo.NewOrders(pool), payments.MockProvider{}, cipher)
 
-	restServer := rest.NewApp(log, cfg, authService, catalogService, cartService)
+	restServer := rest.NewApp(log, cfg, authService, catalogService, cartService, ordersService)
 
 	return &App{
 		RestServer: restServer,
+		orders:     ordersService,
 	}, nil
+}
+
+// RunJobs runs the background jobs until ctx is cancelled.
+func (a *App) RunJobs(ctx context.Context) {
+	a.orders.RunCleanup(ctx)
 }

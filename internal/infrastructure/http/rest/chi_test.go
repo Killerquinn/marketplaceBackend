@@ -12,12 +12,13 @@ import (
 	authservice "github.com/killerquinn/marketplaceBackend/internal/features/auth/service"
 	cartservice "github.com/killerquinn/marketplaceBackend/internal/features/cart/service"
 	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
+	ordersservice "github.com/killerquinn/marketplaceBackend/internal/features/orders/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
 	"go.uber.org/zap"
 )
 
 func TestRoutes(t *testing.T) {
-	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{}, &catalogservice.Catalog{}, &cartservice.Cart{})
+	app := NewApp(zap.NewNop(), &config.Config{}, &authservice.Auth{}, &catalogservice.Catalog{}, &cartservice.Cart{}, &ordersservice.Orders{})
 
 	tests := []struct {
 		method, path string
@@ -35,6 +36,10 @@ func TestRoutes(t *testing.T) {
 		{http.MethodPut, "/api/cart/items/x", 401},
 		{http.MethodDelete, "/api/cart/items/x", 401},
 		{http.MethodPost, "/api/cart/merge", 401},
+		{http.MethodPost, "/api/orders", 401},
+		{http.MethodGet, "/api/orders", 401},
+		{http.MethodGet, "/api/orders/x", 401},
+		{http.MethodPost, "/api/orders/x/pay", 401},
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
@@ -61,7 +66,7 @@ func (fakeSessions) DeleteAll(context.Context, string) error { return nil }
 
 func TestLogoutWithSession(t *testing.T) {
 	auth := authservice.New(zap.NewNop(), nil, nil, fakeSessions{}, nil, authservice.Config{})
-	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, &cartservice.Cart{})
+	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, &cartservice.Cart{}, &ordersservice.Orders{})
 
 	for _, path := range []string{"/api/auth/logout", "/api/auth/logout-all"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
@@ -74,17 +79,25 @@ func TestLogoutWithSession(t *testing.T) {
 	}
 }
 
-func TestCartWithSession(t *testing.T) {
+func TestProtectedFeaturesWithSession(t *testing.T) {
 	auth := authservice.New(zap.NewNop(), nil, nil, fakeSessions{}, nil, authservice.Config{})
-	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, cartservice.New(nil))
+	app := NewApp(zap.NewNop(), &config.Config{}, auth, &catalogservice.Catalog{}, cartservice.New(nil), &ordersservice.Orders{})
 
-	path := "/api/cart/items/aaaaaaaa-0000-4000-8000-000000000000"
-	req := httptest.NewRequest(http.MethodPut, path, strings.NewReader(`{"quantity":11}`))
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: middlewares.SessionCookie, Value: "token"})
-	rec := httptest.NewRecorder()
-	app.router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want 400 from the cart, not 401", rec.Code)
+	// Requests that the feature itself refuses, so a 401 means that the session was lost.
+	for _, tt := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{http.MethodPut, "/api/cart/items/aaaaaaaa-0000-4000-8000-000000000000", `{"quantity":11}`, 400},
+		{http.MethodGet, "/api/orders?limit=0", ``, 400},
+	} {
+		req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: middlewares.SessionCookie, Value: "token"})
+		rec := httptest.NewRecorder()
+		app.router.ServeHTTP(rec, req)
+		if rec.Code != tt.want {
+			t.Errorf("%s: status = %d, want %d", tt.path, rec.Code, tt.want)
+		}
 	}
 }

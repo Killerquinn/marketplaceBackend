@@ -37,8 +37,12 @@ A cart kept in a visitor's browser before they log in, merged into the **User**'
 _Avoid_: Anonymous cart, local cart
 
 **Order**:
-A **Customer**'s purchase of one or more **Keys**, which is either pending or paid.
+A **Customer**'s purchase of one or more **Keys**. It is pending until it's paid, fails if it isn't paid before its **Reservation** ends, and is cancelled if the payment is declined.
 _Avoid_: Purchase, transaction
+
+**Reservation**:
+A 15-minute hold on the **Keys** of a pending **Order**, so nobody else can buy them.
+_Avoid_: Lock, booking
 
 **Key**:
 A single activation code for a **Product**, reserved for an **Order** when it's created and revealed to the **Customer** once the **Order** is paid.

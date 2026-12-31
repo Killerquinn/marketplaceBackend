@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -15,7 +16,9 @@ import (
 	"github.com/killerquinn/marketplaceBackend/internal/features/catalog/handler"
 	"github.com/killerquinn/marketplaceBackend/internal/features/catalog/repo"
 	"github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
+	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/crypto"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/database/dbtest"
+	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/database/seed"
 )
 
 const buyableProducts = 42 // the seed has 44, one is sold out and one has inactive offers
@@ -29,13 +32,22 @@ func seededRouter(t *testing.T) http.Handler {
 	pool := dbtest.Pool(t)
 	// Twice, because the seed promises to be safe to run again.
 	for range 2 {
-		if err := dbtest.ExecFile(context.Background(), pool, "sql/seed.sql"); err != nil {
+		if err := seed.Run(context.Background(), pool, testCipher(t)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	router := chi.NewRouter()
 	handler.Register(router, service.New(repo.NewCatalog(pool)))
 	return router
+}
+
+func testCipher(t *testing.T) *crypto.Cipher {
+	t.Helper()
+	cipher, err := crypto.New(strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cipher
 }
 
 func getJSON(t *testing.T, router http.Handler, target string, dst any) {

@@ -1,8 +1,6 @@
 // Package dto holds the data passed between the cart layers.
 package dto
 
-import "github.com/jackc/pgx/v5/pgtype"
-
 // Currency is the only one a cart can hold. Prices in different currencies can't be summed,
 // so offers in any other currency are refused.
 const Currency = "EUR"
@@ -70,13 +68,4 @@ type MergedItem struct {
 type Stock struct {
 	Currency       string
 	AvailableCount int
-}
-
-// NormalizeOfferID returns the ID the way Postgres writes it, or false if it isn't a UUID.
-func NormalizeOfferID(raw string) (string, bool) {
-	var id pgtype.UUID
-	if err := id.Scan(raw); err != nil {
-		return "", false
-	}
-	return id.String(), true
 }

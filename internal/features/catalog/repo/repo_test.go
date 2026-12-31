@@ -62,21 +62,21 @@ func (f *fixture) offer(productID string, price int, listPrice *int, active bool
 
 func (f *fixture) availableKey(offerID string) {
 	f.t.Helper()
-	f.exec(`INSERT INTO digital_keys (offer_id, code) VALUES ($1, gen_random_uuid())`, offerID)
+	f.exec(`INSERT INTO digital_keys (offer_id, code_hash, code_encrypted) VALUES ($1, gen_random_uuid(), '')`, offerID)
 }
 
 func (f *fixture) reservedKey(offerID string, untilSeconds int) {
 	f.t.Helper()
 	f.exec(`
-		INSERT INTO digital_keys (offer_id, code, status, reserved_until)
-		VALUES ($1, gen_random_uuid(), 'reserved', now() + make_interval(secs => $2))`, offerID, untilSeconds)
+		INSERT INTO digital_keys (offer_id, code_hash, code_encrypted, status, reserved_until)
+		VALUES ($1, gen_random_uuid(), '', 'reserved', now() + make_interval(secs => $2))`, offerID, untilSeconds)
 }
 
 func (f *fixture) soldKeys(offerID string, count, daysAgo int) {
 	f.t.Helper()
 	f.exec(`
-		INSERT INTO digital_keys (offer_id, code, status, sold_at)
-		SELECT $1, gen_random_uuid(), 'sold', now() - make_interval(days => $3)
+		INSERT INTO digital_keys (offer_id, code_hash, code_encrypted, status, sold_at)
+		SELECT $1, gen_random_uuid(), '', 'sold', now() - make_interval(days => $3)
 		FROM generate_series(1, $2)`, offerID, count, daysAgo)
 }
 
@@ -358,7 +358,7 @@ func TestFilterOptions(t *testing.T) {
 func TestSoldKeyNeedsADate(t *testing.T) {
 	f := newFixture(t)
 	offerID := f.simple("a", "a", 100)
-	_, err := f.repo.pool.Exec(context.Background(), `INSERT INTO digital_keys (offer_id, code, status) VALUES ($1, 'x', 'sold')`, offerID)
+	_, err := f.repo.pool.Exec(context.Background(), `INSERT INTO digital_keys (offer_id, code_hash, code_encrypted, status) VALUES ($1, 'x', '', 'sold')`, offerID)
 	if err == nil {
 		t.Error("a sold key without sold_at was accepted")
 	}

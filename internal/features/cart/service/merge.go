@@ -50,7 +50,7 @@ func sumByOffer(guest []dto.GuestItem) (valid, malformed []dto.GuestItem, err er
 		}
 		item.Quantity = min(item.Quantity, math.MaxInt32) // the sums can't overflow
 
-		id, ok := dto.NormalizeOfferID(item.OfferID)
+		id, ok := shared.NormalizeID(item.OfferID)
 		if !ok {
 			malformed = append(malformed, item)
 			continue

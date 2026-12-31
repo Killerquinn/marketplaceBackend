@@ -1,5 +1,5 @@
 -- Demo catalog. Safe to run again: existing rows are kept.
-BEGIN;
+-- Run it with: go run ./eneba/seed. The command adds the keys, because SQL can't encrypt them.
 
 INSERT INTO platforms (slug, name) VALUES
     ('steam', 'Steam'), ('xbox', 'Xbox'), ('psn', 'PlayStation'),
@@ -94,23 +94,19 @@ JOIN products p ON p.slug = s.slug
 CROSS JOIN LATERAL generate_series(0, 1 + length(s.slug) % 4) AS n
 ON CONFLICT DO NOTHING;
 
-INSERT INTO digital_keys (offer_id, code, status)
-SELECT o.id, upper(substr(md5(o.id || '-available-' || n), 1, 15)), 'available'
+-- The keys to create. The command makes a code out of each name.
+-- Sales are spread over about 14 months, with more of them recent, so every popularity period differs.
+CREATE TEMP TABLE seed_keys ON COMMIT DROP AS
+SELECT o.id AS offer_id, o.id || '-available-' || n AS name, 'available' AS status, NULL::timestamptz AS sold_at
 FROM seed_products s
 JOIN products p ON p.slug = s.slug
 JOIN offers o ON o.product_id = p.id
 CROSS JOIN generate_series(1, 5) AS n
 WHERE s.stock <> 'none'
-ON CONFLICT DO NOTHING;
-
--- Sales are spread over about 14 months, with more of them recent, so every popularity period differs.
-INSERT INTO digital_keys (offer_id, code, status, sold_at)
-SELECT o.id, upper(substr(md5(o.id || '-sold-' || n), 1, 15)), 'sold',
+UNION ALL
+SELECT o.id, o.id || '-sold-' || n, 'sold',
        now() - (abs(hashtext(s.slug || n)) % 1000 / 1000.0) ^ 2 * interval '420 days'
 FROM seed_products s
 JOIN products p ON p.slug = s.slug
 CROSS JOIN LATERAL (SELECT id FROM offers WHERE product_id = p.id ORDER BY price_cents LIMIT 1) o
-CROSS JOIN LATERAL generate_series(1, s.sales) AS n
-ON CONFLICT DO NOTHING;
-
-COMMIT;
+CROSS JOIN LATERAL generate_series(1, s.sales) AS n;

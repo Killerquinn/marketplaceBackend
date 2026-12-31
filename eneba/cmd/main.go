@@ -48,6 +48,13 @@ func main() {
 
 	go application.RestServer.MustRun()
 
+	jobsCtx, stopJobs := context.WithCancel(context.Background())
+	jobsDone := make(chan struct{})
+	go func() {
+		defer close(jobsDone)
+		application.RunJobs(jobsCtx)
+	}()
+
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	sig := <-stop
@@ -60,6 +67,9 @@ func main() {
 	if err := application.RestServer.GracefulShutdown(ctx); err != nil {
 		logger.Error("graceful shutdown failed", zap.Error(err))
 	}
+
+	stopJobs()
+	<-jobsDone
 
 	logger.Info("application stopped")
 }

@@ -58,7 +58,7 @@ func (f *fixture) offer(title string, price, keys int) string {
 			INSERT INTO sellers (name) VALUES ('seller of ' || $1) RETURNING id
 		)
 		INSERT INTO offers (product_id, seller_id, price_cents) SELECT p.id, s.id, $2 FROM p, s RETURNING id`, title, price)
-	f.exec(`INSERT INTO digital_keys (offer_id, code) SELECT $1, gen_random_uuid() FROM generate_series(1, $2::int)`, id, keys)
+	f.exec(`INSERT INTO digital_keys (offer_id, code_hash, code_encrypted) SELECT $1, gen_random_uuid(), '' FROM generate_series(1, $2::int)`, id, keys)
 	return id
 }
 
@@ -109,10 +109,10 @@ func TestAvailableCount(t *testing.T) {
 	f := newFixture(t)
 	id := f.offer("Elden Ring", 100, 2)
 	f.exec(`
-		INSERT INTO digital_keys (offer_id, code, status, reserved_until, sold_at) VALUES
-			($1, 'expired', 'reserved', now() - interval '1 second', NULL),
-			($1, 'running', 'reserved', now() + interval '10 minutes', NULL),
-			($1, 'sold', 'sold', NULL, now())`, id)
+		INSERT INTO digital_keys (offer_id, code_hash, code_encrypted, status, reserved_until, sold_at) VALUES
+			($1, 'expired', '', 'reserved', now() - interval '1 second', NULL),
+			($1, 'running', '', 'reserved', now() + interval '10 minutes', NULL),
+			($1, 'sold', '', 'sold', NULL, now())`, id)
 	f.save(id, 1)
 
 	if got := f.items()[0].AvailableCount; got != 3 {

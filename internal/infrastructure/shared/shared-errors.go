@@ -32,6 +32,14 @@ var (
 	ErrInvalidMergeQuantity = errors.New("every quantity must be 1 or more")
 	ErrCartCurrency         = errors.New("only EUR offers can be added to the cart")
 
+	ErrEmptyCart           = errors.New("the cart is empty")
+	ErrOrderNotFound       = errors.New("order not found")
+	ErrOrderClosed         = errors.New("this order has failed or was cancelled")
+	ErrOrderExpired        = errors.New("the reservation has expired")
+	ErrPaymentDeclined     = errors.New("payment declined")
+	ErrInvalidOrdersLimit  = errors.New("limit must be between 1 and 50")
+	ErrInvalidOrdersCursor = errors.New("cursor is invalid")
+
 	ErrNoMailer = errors.New("no real mailer yet, and the log mailer would write login links to production logs")
 )
 
@@ -46,3 +54,24 @@ func (e NotEnoughStockError) Error() string {
 	}
 	return fmt.Sprintf("only %d available", e.Available)
 }
+
+// UnavailableItem is a cart item that can't be ordered in the requested quantity.
+type UnavailableItem struct {
+	OfferID        string `json:"offer_id"`
+	Title          string `json:"title"`
+	Requested      int    `json:"requested"`
+	AvailableCount int    `json:"available_count"`
+}
+
+type UnavailableItemsError struct {
+	Items []UnavailableItem
+}
+
+func (UnavailableItemsError) Error() string { return "some items are unavailable" }
+
+// PendingOrderError tells which order has to be paid first.
+type PendingOrderError struct {
+	OrderID string
+}
+
+func (PendingOrderError) Error() string { return "you already have an unpaid order" }

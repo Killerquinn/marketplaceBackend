@@ -66,7 +66,7 @@ func (h *Handler) setItem(w http.ResponseWriter, r *http.Request) {
 		writeError(w, shared.ErrUnauthorized)
 		return
 	}
-	offerID, ok := dto.NormalizeOfferID(chi.URLParam(r, "offer_id"))
+	offerID, ok := shared.NormalizeID(chi.URLParam(r, "offer_id"))
 	if !ok {
 		writeError(w, shared.ErrOfferNotFound)
 		return
@@ -95,7 +95,7 @@ func (h *Handler) removeItem(w http.ResponseWriter, r *http.Request) {
 		writeError(w, shared.ErrUnauthorized)
 		return
 	}
-	offerID, ok := dto.NormalizeOfferID(chi.URLParam(r, "offer_id"))
+	offerID, ok := shared.NormalizeID(chi.URLParam(r, "offer_id"))
 	if !ok {
 		writeError(w, shared.ErrOfferNotFound)
 		return

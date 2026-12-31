@@ -18,6 +18,8 @@ import (
 	cartservice "github.com/killerquinn/marketplaceBackend/internal/features/cart/service"
 	cataloghandler "github.com/killerquinn/marketplaceBackend/internal/features/catalog/handler"
 	catalogservice "github.com/killerquinn/marketplaceBackend/internal/features/catalog/service"
+	ordershandler "github.com/killerquinn/marketplaceBackend/internal/features/orders/handler"
+	ordersservice "github.com/killerquinn/marketplaceBackend/internal/features/orders/service"
 	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/http/middlewares"
 	"go.uber.org/zap"
 	"golang.org/x/time/rate"
@@ -30,7 +32,7 @@ type App struct {
 	port   string
 }
 
-func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth, catalogService *catalogservice.Catalog, cartService *cartservice.Cart) *App {
+func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth, catalogService *catalogservice.Catalog, cartService *cartservice.Cart, ordersService *ordersservice.Orders) *App {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
@@ -63,6 +65,7 @@ func NewApp(log *zap.Logger, cfg *config.Config, authService *authservice.Auth, 
 			r.Post("/auth/logout", auth.Logout)
 			r.Post("/auth/logout-all", auth.LogoutAll)
 			carthandler.Register(r, cartService)
+			ordershandler.Register(r, ordersService)
 		})
 	})
 

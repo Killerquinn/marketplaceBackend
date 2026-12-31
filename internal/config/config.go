@@ -11,6 +11,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
+	"github.com/killerquinn/marketplaceBackend/internal/infrastructure/crypto"
 )
 
 const (
@@ -23,6 +24,7 @@ type Config struct {
 	Server   ServerConfig   `envPrefix:"SERVER_"`
 	Postgres PostgresConfig `envPrefix:"POSTGRES_"`
 	Auth     AuthConfig     `envPrefix:"AUTH_"`
+	Keys     KeysConfig     `envPrefix:"KEYS_"`
 	Mailer   MailerConfig   `envPrefix:"MAILER_"`
 	Options  Options        `envPrefix:"OPTIONS_"`
 }
@@ -51,6 +53,10 @@ type PostgresConfig struct {
 type AuthConfig struct {
 	OTPSecret  string        `env:"OTP_SECRET"`
 	SessionTTL time.Duration `env:"SESSION_TTL" envDefault:"720h"`
+}
+
+type KeysConfig struct {
+	EncryptionKey string `env:"ENCRYPTION_KEY"`
 }
 
 type MailerConfig struct {
@@ -93,6 +99,10 @@ func validate(cfg *Config) error {
 
 	if cfg.Postgres.DSN == "" {
 		return fmt.Errorf("APP_POSTGRES_DSN is required")
+	}
+
+	if _, err := crypto.New(cfg.Keys.EncryptionKey); err != nil {
+		return fmt.Errorf("APP_KEYS_ENCRYPTION_KEY: %w", err)
 	}
 
 	for _, cidr := range cfg.Server.TrustedProxies {

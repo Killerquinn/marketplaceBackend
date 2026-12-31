@@ -7,7 +7,8 @@ Go REST API for an Eneba-style game key marketplace. Domain terms are in [GLOSSA
 ```bash
 psql "$DSN" -f migrations/000001_create_first_schema.up.sql
 psql "$DSN" -f migrations/000002_add_sold_at_to_digital_keys.up.sql
-psql "$DSN" -f sql/seed.sql        # demo catalog, safe to run again
+psql "$DSN" -f migrations/000003_encrypt_keys_and_expire_orders.up.sql   # deletes unencrypted demo keys
+go run ./eneba/seed                # demo catalog with encrypted keys, safe to run again
 go run ./eneba/cmd                 # settings: see .env.example
 ```
 
@@ -69,3 +70,33 @@ All four return the whole cart with 200, so the frontend never needs a second re
 - **Single currency.** This is a deliberate limitation: everything is in EUR, and multi-currency is out of scope. The `currency` columns stay for later, but a cart can't mix currencies, so an offer in another currency gives 409.
 - **Merge.** Quantities are summed, then capped at the stock and at 10. Inactive, unknown and sold-out offers are skipped and never delete a saved item. Everything capped or skipped is listed in `adjusted`, where `quantity` is what the cart holds now.
 - **Repeated merge.** Merging the same guest cart twice adds it twice, so the frontend must clear `localStorage` after a 200.
+
+## Orders
+
+Every endpoint needs a login. All amounts are in EUR cents.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/orders` | turns the cart into a pending order and reserves its keys for 15 minutes, 201 |
+| `POST /api/orders/{id}/pay` | pays the order and returns it with its keys, safe to repeat |
+| `GET /api/orders` | history, newest first, without keys: `limit` (1-50, default 20) and `cursor` |
+| `GET /api/orders/{id}` | one order, with `keys` on each item once it's paid |
+
+| Error | When |
+|---|---|
+| 400 | the cart is empty |
+| 402 | the payment was declined, the order is now `cancelled` |
+| 404 | unknown order, or another user's order |
+| 409 with `items` | not enough keys or an inactive offer: lists `requested` and `available_count` for each |
+| 409 with `order_id` | the user already has an unpaid order |
+| 409 on payment | the reservation has expired, or the order has failed or was cancelled |
+
+### Decisions
+
+- **One transaction.** Creating an order either reserves everything or changes nothing. `FOR UPDATE SKIP LOCKED` means two buyers never get the same key. The cart rows are locked too, so a double click creates one order.
+- **The order has its own deadline.** Once a reservation ends, another order may take the key, and then nothing on the key shows that the first order expired. So payment checks `orders.expires_at` and that the order still holds all its keys.
+- **Expired orders** fail when their owner opens the orders or tries to pay, and a job checks the rest every minute. The cart isn't restored.
+- **One unpaid order per user**, so nobody can hold the stock for free.
+- **Current prices.** The order uses the prices of the moment it's created, and the user sees the total before paying.
+- **Mock payment.** This is a test project, so `MockProvider` accepts everything and moves no money. The provider is called inside the transaction, which is fine for a mock. A real one, such as Stripe, would confirm by webhook instead, so a slow call can't hold a database connection and a failed commit can't lose a payment.
+- **Encrypted keys.** Codes are stored with AES-256-GCM, nonce first. Encrypting the same code twice gives different bytes, so `code_hash` (HMAC-SHA256) is what stops duplicates. If `APP_KEYS_ENCRYPTION_KEY` is lost or changed, the stored codes can't be read.

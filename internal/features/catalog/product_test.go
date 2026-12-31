@@ -63,7 +63,7 @@ func TestKeyCodesAreNeverReturned(t *testing.T) {
 	body := rec.Body.String()
 
 	rows, err := dbtest.Pool(t).Query(context.Background(), `
-		SELECT k.code
+		SELECT k.code_encrypted
 		FROM digital_keys k
 		JOIN offers o ON o.id = k.offer_id
 		JOIN products p ON p.id = o.product_id
@@ -71,11 +71,16 @@ func TestKeyCodesAreNeverReturned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	codes, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	codes, err := pgx.CollectRows(rows, pgx.RowTo[[]byte])
 	if err != nil || len(codes) == 0 {
 		t.Fatalf("no codes to check: %v", err)
 	}
-	for _, code := range codes {
+	cipher := testCipher(t)
+	for _, encrypted := range codes {
+		code, err := cipher.Decrypt(encrypted)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if strings.Contains(body, code) {
 			t.Fatalf("key %s is in the response", code)
 		}
