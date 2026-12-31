@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Render: New > Blueprint > this repository. The steps are in README.md, "Deploy".
+services:
+  - type: web
+    name: abene-api
+    runtime: docker
+    plan: free
+    region: frankfurt # the same as the Neon database
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT # tells Render where the API listens
+        value: "8080"
+      - key: APP_SERVER_PORT
+        value: "8080"
+      - key: APP_SERVER_ENV
+        value: production
+
+      # The free plan blocks the SMTP ports, so codes and login links are shown on the page.
+      # Anyone can log in as any user: demo data only.
+      - key: APP_DEMO_MODE
+        value: "true"
+      - key: APP_DEMO_MODE_ALLOWED
+        value: "true"
+
+      # The Neon database was migrated by hand, so new migrations are applied by hand too.
+      - key: APP_POSTGRES_MIGRATE_ON_START
+        value: "false"
+
+      - key: APP_AUTH_OTP_SECRET
+        generateValue: true
+      # sync: false means Render asks for the value, and it isn't stored in git.
+      - key: APP_POSTGRES_DSN
+        sync: false
+      - key: APP_KEYS_ENCRYPTION_KEY # the one the seed used, or the stored keys can't be read
+        sync: false
+      - key: APP_OPTIONS_FRONTEND_URL # login links start with it
+        sync: false

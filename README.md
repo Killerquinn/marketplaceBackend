@@ -56,6 +56,22 @@ go run ./eneba/seed                # demo catalog with encrypted keys, safe to r
 
 If you applied the migrations by hand before, leave `APP_POSTGRES_MIGRATE_ON_START` off: the tool doesn't know about them and would start from the first one.
 
+## Deploy
+
+The API runs on Render (free plan, Docker), the database is on Neon, and the [frontend](https://github.com/Killerquinn/marketplaceFrontend#deploy) is on Vercel. [render.yaml](render.yaml) has the Render settings.
+
+1. In Render, choose **New > Blueprint** and this repository.
+2. Render asks for three values:
+   - `APP_POSTGRES_DSN`: the direct Neon address, without `-pooler` in the host name
+   - `APP_KEYS_ENCRYPTION_KEY`: the key that was used to seed this database
+   - `APP_OPTIONS_FRONTEND_URL`: the address of the site on Vercel
+3. When the deploy is done, `https://<service>.onrender.com/healthz` answers `ok`. Every push to `main` deploys again.
+
+- **It is a demo.** It runs in [demo mode](#demo-mode), because Render's free plan blocks the SMTP ports.
+- **It sleeps** after 15 minutes without visitors, and the next visit takes about a minute. Don't keep it awake with pings: the API queries the database every minute, and that would use up Neon's free hours.
+- **New migrations** are applied by hand, before pushing the code that needs them: `psql "$DSN" -f migrations/<file>.up.sql`. The seed also runs from your computer, because the free plan has no shell.
+- **All visitors share one limit for sign-up and login requests**, because their addresses are hidden behind Vercel and Render. The limit per email works as usual.
+
 ## Test
 
 ```bash
